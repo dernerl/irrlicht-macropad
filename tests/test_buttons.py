@@ -1,0 +1,205 @@
+"""Key events board -> daemon, without a board and without real Mac actions."""
+
+import importlib.util
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("daemon", ROOT / "mac-host-daemon/irrlicht_daemon.py")
+daemon = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(daemon)
+
+
+def load_daemon(env):
+    """Fresh module instance; settings are read from the environment at import."""
+    module = importlib.util.module_from_spec(spec)
+    with patch.dict(os.environ, env, clear=False):
+        for key in ("MACROPAD_CLAUDE_DIR", "MACROPAD_SPOTIFY_PLAYLIST"):
+            if key not in env:
+                os.environ.pop(key, None)
+        spec.loader.exec_module(module)
+    return module
+
+
+class ParseEventsTests(unittest.TestCase):
+    def test_complete_lines_only(self):
+        events, rest = daemon.parse_events(b'{"button": 2}\n{"button": 3}\n{"butt')
+        self.assertEqual([e["button"] for e in events], [2, 3])
+        self.assertEqual(rest, b'{"butt')
+
+    def test_split_line_is_completed_later(self):
+        _, rest = daemon.parse_events(b'{"button": ')
+        events, rest = daemon.parse_events(rest + b'6, "session_id": "abc"}\n')
+        self.assertEqual(events, [{"button": 6, "session_id": "abc"}])
+        self.assertEqual(rest, b"")
+
+    def test_garbage_is_ignored(self):
+        for line in (b"broken\n", b"[1]\n", b'{"button": "2"}\n', b'{"button": true}\n', b"\xff\n"):
+            self.assertEqual(daemon.parse_events(line)[0], [])
+
+    def test_buffer_stays_bounded_without_newline(self):
+        _, rest = daemon.parse_events(b"x" * 10000)
+        self.assertLessEqual(len(rest), daemon.MAX_EVENT_BUFFER)
+
+
+class HandleEventTests(unittest.TestCase):
+    def test_each_button_has_its_action(self):
+        for button, action in daemon.BUTTON_ACTIONS.items():
+            with patch.dict(daemon.BUTTON_ACTIONS, {button: unittest.mock.Mock(__name__=action.__name__)}):
+                daemon.handle_event({"button": button})
+                daemon.BUTTON_ACTIONS[button].assert_called_once()
+
+    def test_button_1_and_unknown_do_nothing(self):
+        with patch.object(daemon.subprocess, "Popen") as popen, patch.object(daemon.subprocess, "run") as run:
+            daemon.handle_event({"button": 1})
+            daemon.handle_event({"button": 99})
+        popen.assert_not_called()
+        run.assert_not_called()
+
+    def test_failing_action_does_not_crash(self):
+        with patch.object(daemon.subprocess, "Popen", side_effect=OSError("gone")):
+            daemon.handle_event({"button": 5})
+
+    def test_dictation_holds_keys_until_release(self):
+        with patch.object(daemon, "dictation_keys") as keys, patch.object(daemon.subprocess, "run") as run:
+            run.return_value.returncode = 0  # Handy already running
+            daemon.handle_event({"button": 2})
+            self.assertTrue(daemon.dictation_held)
+            daemon.handle_event({"button": 2, "released": True})
+        self.assertEqual([c.args[0] for c in keys.call_args_list], ["down", "up"])
+        self.assertFalse(daemon.dictation_held)
+        # Never "open" a running Handy -- that brings its window to the front.
+        self.assertEqual([c.args[0][0] for c in run.call_args_list], ["pgrep"])
+
+    def test_dictation_starts_handy_in_background_if_not_running(self):
+        with patch.object(daemon, "dictation_keys"), patch.object(daemon.subprocess, "run") as run:
+            run.return_value.returncode = 1
+            daemon.handle_event({"button": 2})
+            daemon.handle_event({"button": 2, "released": True})
+        self.assertEqual(run.call_args_list[1].args[0], ["open", "-g", "-a", "Handy"])
+
+    def test_release_of_tap_buttons_is_ignored(self):
+        with patch.object(daemon.subprocess, "Popen") as popen, patch.object(daemon.subprocess, "run") as run:
+            for button in (1, 3, 4, 5, 6, 99):
+                daemon.handle_event({"button": button, "released": True})
+        popen.assert_not_called()
+        run.assert_not_called()
+
+    def test_playlist_uses_configured_uri(self):
+        with patch.object(daemon.subprocess, "Popen") as popen:
+            daemon.handle_event({"button": 3})
+        self.assertIn(daemon.SPOTIFY_PLAYLIST, popen.call_args[0][0][-1])
+
+    def test_claude_opens_in_fixed_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = os.path.join(tmp, "with spaces")
+            os.mkdir(folder)
+            with patch.object(daemon, "CLAUDE_DIR", folder), \
+                    patch.object(daemon.subprocess, "Popen") as popen:
+                daemon.handle_event({"button": 4})
+        args = popen.call_args[0][0]
+        # Path as its own argv element, never built into the AppleScript text.
+        self.assertEqual(args[-1], folder)
+        self.assertNotIn("with spaces", args[-2])
+        self.assertIn('initial input of cfg to "claude"', args[-2])
+
+    def test_claude_falls_back_to_home_without_dir(self):
+        with patch.object(daemon, "CLAUDE_DIR", "/does/not/exist"), \
+                patch.object(daemon.subprocess, "Popen") as popen:
+            daemon.handle_event({"button": 4})
+        self.assertEqual(popen.call_args[0][0][-1], os.path.expanduser("~"))
+
+
+class EncoderTests(unittest.TestCase):
+    def setUp(self):
+        daemon.volume_pending = 0
+        daemon.volume_wake.clear()
+
+    def test_encoder_events_are_parsed(self):
+        events, _ = daemon.parse_events(b'{"encoder": -3}\n{"encoder": "1"}\n{"encoder": 1.5}\n')
+        self.assertEqual(events, [{"encoder": -3}])
+
+    def test_steps_are_collected_for_the_worker(self):
+        with patch.object(daemon.subprocess, "run") as run:
+            daemon.handle_events([{"encoder": 1}, {"encoder": 2}, {"encoder": -1}])
+        run.assert_not_called()  # the main loop never runs osascript itself
+        self.assertEqual(daemon.volume_pending, 2)
+        self.assertTrue(daemon.volume_wake.is_set())
+
+    def test_volume_script_scales_steps(self):
+        for steps in (2, -2):
+            with patch.object(daemon.subprocess, "run") as run:
+                daemon.change_volume(steps)
+            self.assertIn("+ {})".format(steps * daemon.VOLUME_STEP), run.call_args[0][0][-1])
+
+    def test_buttons_in_same_read_still_fire(self):
+        with patch.object(daemon.subprocess, "Popen") as popen:
+            daemon.handle_events([{"encoder": 1}, {"button": 7}])
+        self.assertIn("playpause", popen.call_args[0][0][-1])
+
+    def test_collected_steps_are_applied_once(self):
+        daemon.queue_volume(1)
+        daemon.queue_volume(2)
+        with patch.object(daemon, "change_volume") as change:
+            daemon.apply_pending_volume()
+            daemon.apply_pending_volume()  # nothing left
+        change.assert_called_once_with(3)
+
+    def test_steps_cancelling_out_do_nothing(self):
+        daemon.queue_volume(2)
+        daemon.queue_volume(-2)
+        with patch.object(daemon, "change_volume") as change:
+            daemon.apply_pending_volume()
+        change.assert_not_called()
+
+    def test_failing_volume_does_not_crash(self):
+        daemon.queue_volume(1)
+        with patch.object(daemon.subprocess, "run", side_effect=OSError("gone")):
+            daemon.apply_pending_volume()
+        self.assertEqual(daemon.volume_pending, 0)
+
+
+class FocusSessionTests(unittest.TestCase):
+    def test_posts_quoted_session_id(self):
+        with patch.object(daemon, "urlopen") as urlopen:
+            daemon.handle_event({"button": 6, "session_id": "a/b?c"})
+        request = urlopen.call_args[0][0]
+        self.assertEqual(request.get_method(), "POST")
+        self.assertTrue(request.full_url.endswith("/sessions/a%2Fb%3Fc/focus"))
+
+    def test_without_question_nothing_is_posted(self):
+        for event in ({"button": 6}, {"button": 6, "session_id": ""}, {"button": 6, "session_id": 5}):
+            with patch.object(daemon, "urlopen") as urlopen:
+                daemon.handle_event(event)
+            urlopen.assert_not_called()
+
+    def test_unknown_session_is_logged_not_raised(self):
+        with patch.object(daemon, "urlopen", side_effect=OSError("HTTP 404")):
+            daemon.handle_event({"button": 6, "session_id": "gone"})
+
+
+class SettingsTests(unittest.TestCase):
+    def test_defaults_for_strangers(self):
+        module = load_daemon({})
+        self.assertEqual(module.CLAUDE_DIR, os.path.expanduser("~"))
+        self.assertTrue(module.SPOTIFY_PLAYLIST.startswith("spotify:playlist:"))
+
+    def test_environment_overrides(self):
+        module = load_daemon({"MACROPAD_CLAUDE_DIR": "~/code",
+                              "MACROPAD_SPOTIFY_PLAYLIST": "spotify:playlist:x"})
+        self.assertEqual(module.CLAUDE_DIR, os.path.expanduser("~/code"))
+        self.assertEqual(module.SPOTIFY_PLAYLIST, "spotify:playlist:x")
+
+    def test_weekday_is_english_whatever_the_language(self):
+        # The board translates it (single language switch in settings.toml).
+        module = load_daemon({"MACROPAD_LANG": "de"})
+        now = daemon.datetime(2026, 10, 19, 12, 0)  # a Monday
+        later = daemon.datetime(2026, 10, 22, 19, 0).timestamp()
+        self.assertEqual(module.format_reset(later, now), "Th 19:00")
+
+
+if __name__ == "__main__":
+    unittest.main()
