@@ -114,8 +114,8 @@ the launcher app and `Install.command`. A new Mac needs nothing but the board
 
 ## Mac side: launcher app and permissions
 
-Keys 2 and 5 simulate key presses and need the Accessibility permission; keys 3
-and 4 control Spotify and Ghostty and need Automation permission. macOS grants
+Keys 2 and 5 simulate key presses and need the Accessibility permission; keys 3,
+4 and 5 control Spotify, Ghostty and System Events and need Automation permission. macOS grants
 these to the process responsible for the daemon. A LaunchAgent that starts
 `/usr/bin/python3` directly makes the prompts say *python3* or even *DeRez*.
 

@@ -101,7 +101,7 @@ daemon to `~/Library/Application Support/irrlicht-macropad/` and starts it at
 login. macOS will ask once:
 
 - **Accessibility** for *Irrlicht Macropad* (keys 2 and 5),
-- **Automation** for Spotify and Ghostty, on the first press of keys 3 and 4.
+- **Automation** for Spotify, Ghostty and System Events, on the first press of keys 3, 4 and 5.
 
 The prompts name *Irrlicht Macropad* because the daemon runs inside a tiny
 launcher app ([ADR 0005](docs/adr/0005-launcher-app-for-permission-prompts.md)).

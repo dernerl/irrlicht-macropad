@@ -198,10 +198,10 @@ msg "Done. Plug in the board; the display connects within a few seconds." \
 say ""
 msg "Once: macOS asks for Accessibility for \"Irrlicht Macropad\" (key 2 dictation," \
     "Einmalig: macOS fragt nach „Bedienungshilfen“ für „Irrlicht Macropad“ (Taste 2"
-msg "key 5 lock screen). Turn the switch on there. Spotify and Ghostty ask for" \
-    "Diktat, Taste 5 Sperren). Dort den Schalter einschalten. Spotify und Ghostty"
-msg "Automation permission on the first key press." \
-    "fragen beim ersten Tastendruck nach der Automationsfreigabe."
+msg "key 5 lock screen). Turn the switch on there. Spotify, Ghostty and System" \
+    "Diktat, Taste 5 Sperren). Dort den Schalter einschalten. Spotify, Ghostty und"
+msg "Events ask for Automation permission on the first key press." \
+    "System Events fragen beim ersten Tastendruck nach der Automationsfreigabe."
 say ""
 msg "Log:       tail -f $LOG" "Log:            tail -f $LOG"
 msg "Uninstall: \"$SRC/Install.command\" --uninstall" "Deinstallieren: \"$SRC/Install.command\" --uninstall"

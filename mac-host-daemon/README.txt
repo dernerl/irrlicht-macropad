@@ -14,7 +14,7 @@ Irrlicht Macropad — set up this Mac
 
 3. Allow once when macOS asks:
    - Accessibility for "Irrlicht Macropad" (key 2 dictation, key 5 lock screen)
-   - Automation for Spotify and Ghostty (on the first key press)
+   - Automation for Spotify, Ghostty and System Events (on the first key press)
 
 Settings (optional, e.g. the folder key 4 opens claude in):
    MACROPAD_CLAUDE_DIR=~/code ./Install.command      (in Terminal)
@@ -33,6 +33,6 @@ Doppelklick auf "Install.command". Der Installer bietet Irrlicht an, falls es
 fehlt, prüft Python 3, kopiert den Daemon nach
 ~/Library/Application Support/irrlicht-macropad/ und richtet den Autostart
 ein. Einmalig freigeben: Bedienungshilfen für "Irrlicht Macropad" sowie
-Automation für Spotify und Ghostty. Entfernen: Install.command --uninstall.
+Automation für Spotify, Ghostty und System Events. Entfernen: Install.command --uninstall.
 Ist macOS auf Deutsch eingestellt, spricht auch der Installer Deutsch.
 Die Display-Sprache steht in settings.toml auf dem Laufwerk CIRCUITPY.

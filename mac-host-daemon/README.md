@@ -85,7 +85,7 @@ macOS asks once per Mac:
   without it. Under launchd macOS would never ask on its own, so the daemon
   calls `AXIsProcessTrustedWithOptions` at start, which adds the entry and
   shows the prompt.
-- **Automation** for Spotify (keys 3, 7) and Ghostty (key 4), on the first press.
+- **Automation** for Spotify (keys 3, 7), Ghostty (key 4) and System Events (key 5, which sends Ctrl+Cmd+Q), on the first press.
 
 ### Why there is an app in front of Python
 
@@ -196,5 +196,6 @@ Tests, from the repo root: `python3 -m unittest discover -s tests -v`
 | Display waits for the daemon although the board is found | Irrlicht is not running (API on port 7837): `curl -s http://127.0.0.1:7837/api/v1/sessions` |
 | Only one `usbmodem` port | `boot.py` missing or not active yet: copy it and hard-reset the board (unplug/replug). |
 | Keys 2 and 5 do nothing | Accessibility for "Irrlicht Macropad" is off. |
-| Key 3, 4 or 7 does nothing | Automation for Spotify/Ghostty was denied: System Settings → Privacy & Security → Automation. |
+| Key 3, 4, 5 or 7 does nothing | Automation for Spotify/Ghostty/System Events was denied: System Settings → Privacy & Security → Automation. |
+| Key 2 or 5: log says "osascript is not allowed to send keystrokes" | Accessibility for *Irrlicht Macropad* is off. After a rebuild or reinstall with a new app id an old entry with the same name may still be listed; remove it and enable the current one. |
 | Permission prompts name python3 or DeRez | An old install starts Python directly. Run `Install.command` again. |
