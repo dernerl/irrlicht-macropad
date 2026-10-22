@@ -52,7 +52,7 @@ reset times ("Th 19:00"); the board translates them.
 | Key | Action | How |
 |---|---|---|
 | 1 | Switch screen (mascot ↔ usage, or usage ↔ question) | board only, sends nothing |
-| 2 | Dictation with [Handy](https://handy.computer) **while held** (Handy in push-to-talk mode) | starts Handy in the background if needed (`open -g`), then holds Option+Space via CGEvent (JXA) until release |
+| 2 | Dictation with [Handy](https://github.com/cjpais/Handy) **while held** (Handy in push-to-talk mode) | starts Handy in the background if needed (`open -g`), then holds Option+Space via CGEvent (JXA) until release |
 | 3 | Play a Spotify playlist | `tell application "Spotify" to play track …` |
 | 4 | New Ghostty window running `claude` in `MACROPAD_CLAUDE_DIR` | Ghostty AppleScript (1.3+): `initial working directory`, `initial input` |
 | 5 | Lock screen | Ctrl+Cmd+Q via System Events |

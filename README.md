@@ -77,6 +77,18 @@ Full list in [docs/bom.md](docs/bom.md), pin map in [docs/wiring.md](docs/wiring
 You need three things: Irrlicht on the Mac, the firmware on the board, and the
 Mac daemon.
 
+**Requirements:** macOS 13 or newer, Claude Code, and Python 3.9+ from the
+Xcode Command Line Tools (`xcode-select --install`; the installer offers it).
+The keys use apps you may already have; each key works on its own, so skip the
+ones you don't need:
+
+| Key | Needs |
+|---|---|
+| 2 | [Handy](https://github.com/cjpais/Handy) (or any app with a push-to-talk shortcut on Option+Space) |
+| 3, knob press | Spotify desktop app |
+| 4 | [Ghostty](https://ghostty.org) 1.3 or newer (uses its AppleScript support) |
+| 6 | Irrlicht (already required) |
+
 **1. Irrlicht** (macOS 13+):
 
 ```sh
@@ -86,14 +98,20 @@ curl -fsSL https://irrlicht.io/install.sh | sh
 Allow it to add its hooks to `~/.claude/settings.json` when asked. Check that
 `curl -s http://127.0.0.1:7837/api/v1/sessions` answers.
 
-**2. Firmware.** Flash CircuitPython onto the KB2040, then copy the firmware and
-the Mac installer to the board:
+**2. Firmware.** Flash CircuitPython onto the KB2040 and add two libraries from
+the Adafruit bundle (see [firmware/README.md](firmware/README.md)). Then copy the
+firmware and the Mac installer to the board. The installer on the board carries
+pyserial, which the sync script takes from a local venv:
 
 ```sh
+git clone https://github.com/dernerl/irrlicht-macropad.git && cd irrlicht-macropad
+python3 -m venv mac-host-daemon/.venv
+mac-host-daemon/.venv/bin/pip install -r mac-host-daemon/requirements.txt
 firmware/sync-to-board.sh /Volumes/CIRCUITPY
 ```
 
-Details and required libraries: [firmware/README.md](firmware/README.md).
+Unplug and replug the board once afterwards, so the new `boot.py` enables the
+data port.
 
 **3. Mac daemon.** Open the `CIRCUITPY` drive and double-click
 `Mac-Installer/Install.command`. It checks Irrlicht and Python, installs the
@@ -105,6 +123,15 @@ login. macOS will ask once:
 
 The prompts name *Irrlicht Macropad* because the daemon runs inside a tiny
 launcher app ([ADR 0005](docs/adr/0005-launcher-app-for-permission-prompts.md)).
+
+Key 4 opens `claude` in your home folder and key 3 plays the author's playlist.
+To change either, run the installer from Terminal with your own values; it keeps
+them for later updates:
+
+```sh
+MACROPAD_CLAUDE_DIR=~/code MACROPAD_SPOTIFY_PLAYLIST=spotify:playlist:<id> \
+  /Volumes/CIRCUITPY/Mac-Installer/Install.command
+```
 
 ### Language
 
