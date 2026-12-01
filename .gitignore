@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 .venv/
 Icon?
+# archify output next to the diagram source (tools/make_diagram.sh)
+docs/diagrams/*.html
+docs/diagrams/*.delivery.json

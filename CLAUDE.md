@@ -13,6 +13,9 @@ Python daemon on the Mac. Start with `README.md` and `docs/architecture.md`.
   has a new signature and every user must grant permissions again.
 - Graphics come from `tools/make_assets.py`; edit the script, not the SVGs. The
   sprite itself lives in `firmware/boot_screen.py` (shared with the boot screen).
+- The README diagram `assets/how-it-works.svg` comes from
+  `docs/diagrams/how-it-works.json` via `tools/make_diagram.sh` (archify 3.3+);
+  edit the JSON, not the SVG.
 - Visible effects (windows, locks, dictation) need a manual check on hardware;
   mocked tests only prove dispatch.
 - `boot.py` labels the board drive `MACROPAD`; a freshly flashed board shows

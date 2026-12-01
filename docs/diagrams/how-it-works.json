@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "irrlicht-macropad: how it works",
+    "output": "docs/diagrams/how-it-works.html",
+    "quality_profile": "showcase",
+    "locale": "en"
+  },
+  "components": [
+    { "id": "irrlicht", "type": "external", "label": "Irrlicht", "sublabel": "local API :7837", "pos": [40, 90], "size": [130, 64] },
+    { "id": "daemon", "type": "backend", "label": "mac-host-daemon", "sublabel": "Python · launchd", "pos": [290, 87], "size": [150, 70] },
+    { "id": "apps", "type": "external", "label": "Mac apps", "sublabel": "Spotify · Ghostty · lock · volume", "pos": [270, 250], "size": [190, 64] },
+    { "id": "board", "type": "frontend", "label": "KB2040", "sublabel": "CircuitPython", "pos": [590, 87], "size": [190, 70] },
+    { "id": "keys", "type": "frontend", "label": "6 keys + knob", "sublabel": "rotary encoder", "pos": [540, 250], "size": [130, 64] },
+    { "id": "oled", "type": "frontend", "label": "128×64 OLED", "sublabel": "pages · home · questions", "pos": [700, 250], "size": [150, 64] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Mac", "wraps": ["irrlicht", "daemon", "apps"] },
+    { "kind": "region", "label": "Macropad (USB)", "wraps": ["board", "keys", "oled"] }
+  ],
+  "connections": [
+    { "id": "poll", "from": "irrlicht", "to": "daemon", "label": "sessions · 3 s", "variant": "emphasis" },
+    { "id": "snapshot", "from": "daemon", "to": "board", "label": "usage · page data", "variant": "emphasis" },
+    { "id": "events", "from": "board", "to": "daemon", "label": "keys · page · focus", "fromSide": "top", "toSide": "top" },
+    { "id": "focus", "from": "daemon", "to": "irrlicht", "label": "focus session", "variant": "dashed", "fromSide": "top", "toSide": "top" },
+    { "id": "actions", "from": "daemon", "to": "apps", "label": "osascript" },
+    { "id": "input", "from": "keys", "to": "board", "label": "GPIO", "toSide": "bottom" },
+    { "id": "draw", "from": "board", "to": "oled", "label": "I2C", "fromSide": "bottom" }
+  ],
+  "cards": [
+    { "dot": "emerald", "title": "Mac → board", "items": ["One JSON line every 3 s: 5h/7d usage, session counts, the waiting question, the clock", "Plus the data of the page on screen (session list, detail, 5-hour curve)"] },
+    { "dot": "cyan", "title": "Board → Mac", "items": ["Keys 2–6, page switches, the session picked on the list or a question", "The board draws; all Mac logic lives in the daemon"] }
+  ]
+}

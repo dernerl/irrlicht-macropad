@@ -161,15 +161,7 @@ The installer follows the macOS system language.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    Irrlicht["Irrlicht<br/>local API :7837"] -->|session snapshot| Daemon["mac-host-daemon<br/>(Python, launchd)"]
-    Daemon -->|"JSON line per update<br/>usage · sessions · questions · page data"| Board["KB2040<br/>CircuitPython"]
-    Board --> OLED["128×64 OLED"]
-    Keys["6 keys + encoder"] --> Board
-    Board -->|"keys · page switches · chosen session"| Daemon
-    Daemon -->|osascript · Irrlicht API| Mac["Spotify · Ghostty · lock · volume · focus session"]
-```
+<p align="center"><img src="assets/how-it-works.svg" width="100%" alt="Irrlicht's local API feeds the mac-host-daemon every 3 seconds; the daemon sends usage and page data over USB to the KB2040, which draws the OLED and reads six keys and a knob; key presses, page switches and focus requests go back to the daemon, which runs osascript actions on the Mac and asks Irrlicht to focus a session"></p>
 
 The board shows up as two USB serial ports: the usual console and a data port
 that carries one JSON object per line in both directions. More in
@@ -180,6 +172,7 @@ that carries one JSON object per line in both directions. More in
 ```sh
 python3 -m unittest discover -s tests -v   # protocol, rendering logic, key dispatch
 python3 tools/make_assets.py               # regenerate logo, icons, key map
+tools/make_diagram.sh                      # regenerate the diagram above (needs archify)
 ```
 
 ## Credits
