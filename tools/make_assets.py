@@ -5,7 +5,7 @@
 
 Writes SVGs to assets/, renders PNGs with headless Chrome and writes
 assets/AppIcon.icon (Icon Composer format, compiled by launcher/build.sh with
-actool). See docs/adr/0006 for the design.
+actool).
 """
 
 import json
@@ -87,14 +87,14 @@ def knob(cx, cy, r):
             f'<rect x="{cx - r * .06}" y="{cy - r * .7}" width="{r * .12}" height="{r * .4}" rx="{r * .06}" fill="#d9d4e4"/>')
 
 
-# Key, colour, function. Colour only where it means something (ADR 0006).
+# Key, colour, function. Colour only where it means something.
 KEYS = [
     ("1", READY, READY_HI, "Status screen"),
     ("2", None, None, "Dictate (hold)"),
-    ("3", None, None, "Playlist"),
+    ("3", None, None, "Spotify"),
     ("4", WORKING, WORKING_HI, "New claude"),
     ("5", None, None, "Lock screen"),
-    ("6", WAITING, WAITING_HI, "Jump to waiting"),
+    ("6", WAITING, WAITING_HI, "Next session"),
 ]
 
 
@@ -109,9 +109,9 @@ def keymap():
     kx = 40 + 6 * (s + gap) + s / 2
     body += knob(kx, 88, 50)
     body += (f'<text x="{kx}" y="178" text-anchor="middle" font-family="{FONT}" font-size="17" '
-             f'fill="#cfcad9">Volume</text>'
+             f'fill="#cfcad9">Pages</text>'
              f'<text x="{kx}" y="202" text-anchor="middle" font-family="{FONT}" font-size="14" '
-             f'fill="#8f89a0">press: play/pause</text>')
+             f'fill="#8f89a0">press: open page</text>')
     return svg(w, h, body)
 
 

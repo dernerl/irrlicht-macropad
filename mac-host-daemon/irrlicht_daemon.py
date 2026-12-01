@@ -8,6 +8,10 @@ Irrlicht from reporting waiting states that look current.
 In the other direction the board sends key presses as {"button": N}; the
 daemon runs an action on the Mac for each (BUTTON_ACTIONS). Encoder detents
 arrive as {"encoder": N} (clockwise positive) and change the Mac volume.
+{"page": name} says which page the board shows (the detail page adds
+"index"); every snapshot then carries that page's data (build_page).
+{"question": N} picks which waiting question the board shows (oldest = 0). {"focus": session_id} brings a session chosen
+on the board to the front.
 
 Usage: python3 irrlicht_daemon.py [--port /dev/cu.usbmodemXXXX] [--dry-run]
        python3 irrlicht_daemon.py --button N   (trigger an action without the
@@ -70,8 +74,25 @@ ObjC.import('ApplicationServices');
 $.AXIsProcessTrustedWithOptions($({AXTrustedCheckOptionPrompt: true}));
 """
 WINDOW_LABELS = {300: "5h", 10080: "7d"}
+# Must match firmware/display_protocol.py (PAGES, MAX_SESSION_ROWS).
+PAGES = ("usage", "sessions", "detail", "forecast", "audio", "timer")
+MAX_DETAIL_INDEX = 99
+MAX_SESSION_ROWS = 8
+# Session list order: what needs you first, finished sessions last.
+STATE_RANK = {"waiting": 0, "error": 1, "working": 2, "unknown": 3, "ready": 4}
+# Forecast page: the 5-hour window as 60 points of 5 minutes (firmware/chart.py).
+WINDOW_S = 300 * 60
+FORECAST_POINTS = 60
+BUCKET_S = WINDOW_S // FORECAST_POINTS
+STALE_S = 60 * 60  # an older usage sample is shown with its age
+TREND_S = 60 * 60  # the projection looks at the last hour ...
+MIN_TREND_S = 10 * 60  # ... and needs at least 10 minutes of it
+# Short names for the detail page; "default" says nothing and is left out.
+PERMISSION_MODES = {"default": "", "plan": "plan", "acceptEdits": "edits", "auto": "auto",
+                    "bypassPermissions": "bypass", "dontAsk": "dontask"}
 ADAFRUIT_VID = 0x239A
 POLL_INTERVAL_S = 3
+MAX_LINE_BYTES = 2048  # board limit (display_protocol.MAX_LINE_BYTES)
 
 
 def load_instances():
@@ -137,26 +158,46 @@ def clip(text, width=20):
     return text if len(text) <= width else text[:width - 3] + "..."
 
 
-def build_attention(instances):
+def waiting_since(data):
+    return number(data.get("waiting_start_time"), number(data.get("updated_at"), None))
+
+
+def build_attention(instances, index=0, now=None):
+    """The waiting question at index, oldest first; index is clamped."""
     # question_headline alone is not enough: it often survives into ready.
     waiting = {data["session_id"]: data for data in instances if data.get("state") == "waiting"}
     if not waiting:
         return None
+    now = time.time() if now is None else now
     # Oldest open question first, stable while new samples arrive.
-    chosen = min(waiting.values(), key=lambda data: (
-        number(data.get("waiting_start_time"), number(data.get("updated_at"))), data["session_id"]))
+    ordered = sorted(waiting.values(), key=lambda data: (
+        waiting_since(data) if waiting_since(data) is not None else now, data["session_id"]))
+    index = max(0, min(index, len(ordered) - 1))
+    chosen = ordered[index]
+    since = waiting_since(chosen)
+    starts = [waiting_since(data) for data in ordered if waiting_since(data) is not None]
     question = display_text(metrics_of(chosen).get("question_headline"))
     # No question text or project name -> empty strings; the board shows a
     # fallback in its own language.
-    lines = textwrap.wrap(question, width=20)
-    if len(lines) > 2:
-        lines[1] = clip(lines[1] + " ...")
     return {
         "session_id": chosen["session_id"][:160],
         "project": clip(display_text(chosen.get("project_name"))),
-        "lines": [lines[0] if lines else "", lines[1] if len(lines) > 1 else ""],
-        "count": len(waiting),
+        "lines": two_lines(question),
+        "count": len(ordered),
+        "index": index,
+        "age": "--" if since is None else age_text(now - since),
+        # Start of the newest wait: rises only when a question is new, so the
+        # board brings the question screen back for news, not for a ticking age.
+        "latest": max(0, int(max(starts))) if starts else 0,
     }
+
+
+def two_lines(text):
+    """Text wrapped to two rows of 20 characters, "..." if it goes on."""
+    lines = textwrap.wrap(text, width=20)
+    if len(lines) > 2:
+        lines[1] = clip(lines[1] + " ...")
+    return [lines[0] if lines else "", lines[1] if len(lines) > 1 else ""]
 
 
 def build_session_counts(instances):
@@ -168,20 +209,214 @@ def build_session_counts(instances):
     return counts
 
 
-def build_payload(instances):
+def age_text(seconds):
+    """At most 4 characters: 0m..59m, 1h..23h, 1d..99d."""
+    minutes = max(0, int(seconds)) // 60
+    if minutes < 60:
+        return "{}m".format(minutes)
+    if minutes < 24 * 60:
+        return "{}h".format(minutes // 60)
+    return "{}d".format(min(99, minutes // (24 * 60)))
+
+
+def state_since(data):
+    """Start of the current state: the wait, the working stretch, or the last event."""
+    state = data.get("state")
+    if state == "waiting" and number(data.get("waiting_start_time"), None) is not None:
+        return data["waiting_start_time"]
+    if state == "working" and number(data.get("autonomy_span_start"), None) is not None:
+        return data["autonomy_span_start"]
+    return number(data.get("updated_at"), number(data.get("first_seen"), None))
+
+
+def state_of(data):
+    state = data.get("state")
+    return state if state in STATE_RANK else "unknown"
+
+
+def ordered_sessions(instances, now):
+    """List and detail order: what needs you first; oldest first within a state
+    (the longest wait, the longest run)."""
+    unique = {data["session_id"]: data for data in instances}.values()
+
+    def key(data):
+        since = state_since(data)
+        return (STATE_RANK[state_of(data)], since if since is not None else now, data["session_id"])
+
+    return sorted(unique, key=key)
+
+
+def session_basics(data, now):
+    since = state_since(data)
+    return {
+        "id": data["session_id"][:160],
+        "state": state_of(data),
+        # Uncut: the board shortens to its row width without "...".
+        "name": display_text(data.get("project_name"))[:20],
+        "age": "--" if since is None else age_text(now - since),
+    }
+
+
+def build_session_rows(instances, now):
+    ordered = ordered_sessions(instances, now)
+    return {"name": "sessions", "total": len(ordered),
+            "rows": [session_basics(data, now) for data in ordered[:MAX_SESSION_ROWS]]}
+
+
+def model_text(name):
+    """claude-opus-5-5 -> opus-5.5; unknown formats pass through shortened."""
+    name = display_text(name)
+    if name.startswith("claude-"):
+        name = name[len("claude-"):]
+        head, _, minor = name.rpartition("-")
+        if minor.isdigit() and head[-1:].isdigit():
+            name = head + "." + minor
+    return name[:10]
+
+
+def meta_text(data):
+    """Branch, model and permission mode in 20 characters; the branch gives way."""
+    metrics = metrics_of(data)
+    mode = metrics.get("permission_mode")
+    mode = PERMISSION_MODES.get(mode, display_text(mode)[:8]) if isinstance(mode, str) else ""
+    tail = " ".join(part for part in (model_text(metrics.get("model_name")), mode) if part)
+    branch = display_text(data.get("git_branch"))
+    if not tail:
+        return branch[:20]
+    room = 20 - len(tail) - 1
+    # A branch cut to a stub says nothing; then only model and mode.
+    return branch[:room] + " " + tail if branch and room >= 4 else tail[:20]
+
+
+def build_detail(instances, index, now):
+    """One session in list order; the index is clamped to the sessions there are."""
+    ordered = ordered_sessions(instances, now)
+    if not ordered:
+        return {"name": "detail", "index": 0, "total": 0}
+    index = max(0, min(index, len(ordered) - 1))
+    data = ordered[index]
+    metrics = metrics_of(data)
+    ctx = number(metrics.get("context_utilization_percentage"), None)
+    error = metrics.get("session_error")
+    error = display_text(error.get("class")) if isinstance(error, dict) else ""
+    pressure = metrics.get("pressure_level")
+    return dict(session_basics(data, now), **{
+        "name": "detail",
+        "index": index,
+        "total": len(ordered),
+        "project": display_text(data.get("project_name"))[:20],
+        "meta": meta_text(data),
+        "lines": two_lines(display_text(metrics.get("task_summary"))),
+        "error": (error or ("error" if data.get("state") == "error" else ""))[:18],
+        "ctx": None if ctx is None else max(0, min(100, round(ctx))),
+        "warn": isinstance(pressure, str) and pressure not in ("", "safe"),
+    })
+
+
+# The 5-hour usage as Irrlicht measured it: (sample time, percent), at most one
+# sample per minute, only the current window. Keyed by Irrlicht's sampled_at,
+# not by when the daemon asked, so an old value never shows up as a fresh
+# point. Lives in memory only: after a restart the curve starts empty.
+usage_history = []
+
+
+def record_usage(pct, resets_at, sampled_at):
+    if pct is None or number(resets_at, None) is None or number(sampled_at, None) is None:
+        return
+    start = resets_at - WINDOW_S
+    usage_history[:] = [(t, p) for t, p in usage_history if t >= start]
+    if sampled_at < start:
+        return
+    if usage_history and int(usage_history[-1][0] // 60) == int(sampled_at // 60):
+        usage_history[-1] = (sampled_at, pct)
+    elif not usage_history or sampled_at > usage_history[-1][0]:
+        usage_history.append((sampled_at, pct))
+
+
+def trend(samples):
+    """Least-squares slope in percent per second, or None without enough data."""
+    if len(samples) < 2 or samples[-1][0] - samples[0][0] < MIN_TREND_S:
+        return None
+    mean_t = sum(t for t, _ in samples) / len(samples)
+    mean_p = sum(p for _, p in samples) / len(samples)
+    spread = sum((t - mean_t) ** 2 for t, _ in samples)
+    return sum((t - mean_t) * (p - mean_p) for t, p in samples) / spread
+
+
+def build_forecast(pct, resets_at, now):
+    page = {"name": "forecast", "points": [-1] * FORECAST_POINTS, "now": 0, "end": -1,
+            "eta": "", "safe": False}
+    if pct is None or number(resets_at, None) is None:
+        return page
+    start = resets_at - WINDOW_S
+    for t, p in usage_history:
+        bucket = int((t - start) // BUCKET_S)
+        if 0 <= bucket < FORECAST_POINTS:
+            page["points"][bucket] = p
+    page["now"] = max(0, min(FORECAST_POINTS - 1, int((now - start) // BUCKET_S)))
+    slope = trend([(t, p) for t, p in usage_history if t >= now - TREND_S])
+    if slope is None or pct >= 100:
+        return page
+    projected = pct + max(0, slope) * (resets_at - now)
+    page["end"] = max(0, min(100, round(projected)))
+    if projected >= 100:
+        page["eta"] = format_reset(now + (100 - pct) / slope, datetime.fromtimestamp(now))
+    else:
+        page["safe"] = True
+    return page
+
+
+def build_page(page, instances, now, index=0, five_hour=(None, None)):
+    if page == "sessions":
+        return build_session_rows(instances, now)
+    if page == "detail":
+        return build_detail(instances, index, now)
+    if page == "forecast":
+        return build_forecast(five_hour[0], five_hour[1], now)
+    return {"name": page}
+
+
+def build_payload(instances, page="usage", index=0, question=0, now=None):
+    """One snapshot for the board; also records the 5-hour usage for the curve."""
+    now = time.time() if now is None else now
     chosen = pick_instance(instances)
     rate_limit = rate_limit_of(chosen) if chosen else {}
-    now = datetime.now()
     by_minutes = {w.get("window_minutes"): w for w in rate_limit.get("windows", [])
                   if isinstance(w, dict) and type(w.get("window_minutes")) is int}
+    sampled_at = number(rate_limit.get("sampled_at"), None)
     windows = []
+    raw = {}
     for minutes, label in WINDOW_LABELS.items():
         window = by_minutes.get(minutes, {})
         pct = number(window.get("used_percent"), None)
-        windows.append({"label": label, "pct": None if pct is None else max(0, min(100, round(pct))),
-                        "reset": format_reset(window.get("resets_at"), now)})
+        pct = None if pct is None else max(0, min(100, round(pct)))
+        resets_at = number(window.get("resets_at"), None)
+        if resets_at is not None and resets_at <= now:
+            # The sample belongs to a window that has already been reset.
+            pct, resets_at = None, None
+        raw[label] = (pct, resets_at)
+        entry = {"label": label, "pct": pct,
+                 "reset": format_reset(resets_at, datetime.fromtimestamp(now))}
+        if pct is not None and sampled_at is not None and now - sampled_at > STALE_S:
+            entry["age"] = age_text(now - sampled_at)
+        windows.append(entry)
+    record_usage(raw["5h"][0], raw["5h"][1], sampled_at)
     return {"windows": windows, "sessions": build_session_counts(instances),
-            "attention": build_attention(instances)}
+            # The board has no clock of its own; the home screen shows this one.
+            "clock": datetime.fromtimestamp(now).strftime("%H:%M"),
+            "attention": build_attention(instances, question, now),
+            "page": build_page(page, instances, now, index, raw["5h"])}
+
+
+def encode_line(payload):
+    """One JSON line within the board limit; drops session rows from the end
+    rather than sending a line the board would discard as a whole."""
+    while True:
+        line = json.dumps(payload, separators=(",", ":")) + "\n"
+        rows = payload.get("page", {}).get("rows")
+        if len(line.encode("utf-8")) <= MAX_LINE_BYTES or not rows:
+            return line
+        rows.pop()
 
 
 # --- Key actions (key 1 only switches the screen on the board) ---
@@ -217,8 +452,13 @@ def stop_dictation(event):
     dictation_keys("up")
 
 
-def play_playlist(event):
-    osascript('tell application "Spotify" to play track "{}"'.format(SPOTIFY_PLAYLIST))
+def spotify(event):
+    """Key 3: if Spotify is not running, start it with the playlist; after
+    that the key plays/pauses whatever is playing."""
+    if subprocess.run(["pgrep", "-xq", "Spotify"], check=False).returncode == 0:
+        osascript('tell application "Spotify" to playpause')
+    else:
+        osascript('tell application "Spotify" to play track "{}"'.format(SPOTIFY_PLAYLIST))
 
 
 # Ghostty AppleScript (1.3+): a normal shell in the target folder with "claude"
@@ -243,10 +483,6 @@ def open_claude_here(event):
     Falls back to the home folder if CLAUDE_DIR does not exist."""
     folder = CLAUDE_DIR if os.path.isdir(CLAUDE_DIR) else os.path.expanduser("~")
     subprocess.Popen(["osascript", "-e", GHOSTTY_CLAUDE_SCRIPT, folder])
-
-
-def play_pause(event):
-    osascript('tell application "Spotify" to playpause')
 
 
 def change_volume(steps):
@@ -296,28 +532,61 @@ def lock_screen(event):
     osascript('tell application "System Events" to keystroke "q" using {control down, command down}')
 
 
-def focus_session(event):
-    """Irrlicht brings forward the terminal of the session whose question the OLED shows."""
-    session_id = event.get("session_id")
-    if not isinstance(session_id, str) or not session_id:
-        print("Key 6: no open question", flush=True)
-        return
+# Key 6 moves one session further on every press. Ordered by first_seen, so new
+# sessions queue up at the end and the round stays stable.
+last_focused = None
+
+
+def session_cycle(instances):
+    unique = {data["session_id"]: data for data in instances}.values()
+    return [data["session_id"] for data in sorted(
+        unique, key=lambda data: (number(data.get("first_seen")), data["session_id"]))]
+
+
+def next_session(order, current):
+    """The session after current; starts over if current is missing or has ended."""
+    if not order:
+        return None
+    if current in order:
+        return order[(order.index(current) + 1) % len(order)]
+    return order[0]
+
+
+def focus(session_id):
+    """Irrlicht brings the session's terminal to the front. Key 6 continues
+    its round from here."""
+    global last_focused
+    # Advance before the POST: otherwise a session that cannot be focused blocks the round.
+    last_focused = session_id
     url = "{}/{}/focus".format(SESSIONS_URL, quote(session_id, safe=""))
     with urlopen(Request(url, method="POST"), timeout=2):
         pass
 
 
+def focus_session(event):
+    """Key 6: the next open session, one per press."""
+    session_id = next_session(session_cycle(load_instances()), last_focused)
+    if session_id is None:
+        print("Key 6: no open session", flush=True)
+        return
+    print("Key 6: session", session_id, flush=True)
+    focus(session_id)
+
+
 BUTTON_ACTIONS = {
     2: start_dictation,
-    3: play_playlist,
+    3: spotify,
     4: open_claude_here,
     5: lock_screen,
     6: focus_session,
-    7: play_pause,  # encoder push button
 }
 RELEASE_ACTIONS = {
     2: stop_dictation,
 }
+
+
+def valid_index(value):
+    return type(value) is int and 0 <= value <= MAX_DETAIL_INDEX
 
 
 def parse_events(buffer):
@@ -329,19 +598,46 @@ def parse_events(buffer):
             event = json.loads(line)
         except ValueError:
             continue
-        if isinstance(event, dict) and (type(event.get("button")) is int
-                                        or type(event.get("encoder")) is int):
+        if not isinstance(event, dict):
+            continue
+        if (type(event.get("button")) is int or type(event.get("encoder")) is int
+                or (event.get("page") in PAGES and valid_index(event.get("index", 0)))
+                or ("question" in event and valid_index(event["question"]))
+                or (isinstance(event.get("focus"), str) and 0 < len(event["focus"]) <= 160)):
             events.append(event)
     return events, rest[-MAX_EVENT_BUFFER:]
 
 
+current_page = "usage"
+current_index = 0  # session shown on the detail page
+current_question = 0  # waiting question shown on the board, oldest = 0
+
+
 def handle_events(events):
-    """Keys right away, encoder detents to the volume thread."""
+    """Keys right away, encoder detents to the volume thread. Returns True if
+    the board switched pages or questions, so the next snapshot goes out
+    right away."""
+    global current_page, current_index, current_question
+    page_changed = False
     for event in events:
         if "button" in event:
             handle_event(event)
-        else:
+        elif "encoder" in event:
             queue_volume(event["encoder"])
+        elif "page" in event:
+            index = event.get("index", 0)
+            page_changed = page_changed or (event["page"], index) != (current_page, current_index)
+            current_page, current_index = event["page"], index
+        elif "question" in event:
+            page_changed = page_changed or event["question"] != current_question
+            current_question = event["question"]
+        else:
+            print("Encoder: focus", event["focus"], flush=True)
+            try:
+                focus(event["focus"])
+            except OSError as exc:
+                print("Focus failed:", exc, flush=True)
+    return page_changed
 
 
 def handle_event(event):
@@ -355,7 +651,7 @@ def handle_event(event):
     print("Key {}: {}".format(event["button"], action.__name__), flush=True)
     try:
         action(event)
-    except (OSError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
         print("Key {} failed: {}".format(event["button"], exc), flush=True)
 
 
@@ -375,10 +671,9 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="print one API snapshot, no USB")
     parser.add_argument("--button", type=int, choices=sorted(BUTTON_ACTIONS),
                         help="trigger a key's action without the board")
-    parser.add_argument("--session-id", help="with --button 6: bring this session forward")
     args = parser.parse_args()
     if args.button is not None:
-        handle_event({"button": args.button, "session_id": args.session_id})
+        handle_event({"button": args.button})
         if args.button in RELEASE_ACTIONS:  # hold key: hold for 3 s, then release
             time.sleep(3)
             handle_event({"button": args.button, "released": True})
@@ -387,7 +682,7 @@ def main():
         parser.error("--interval must be > 0 and < 10 seconds (board timeout: 12 s)")
     if args.dry_run:
         try:
-            print(json.dumps(build_payload(load_instances()), ensure_ascii=True))
+            print(json.dumps(build_payload(load_instances(), "detail"), ensure_ascii=True))
         except (OSError, ValueError) as exc:
             parser.exit(1, "Cannot read Irrlicht: {}\n".format(exc))
         return
@@ -413,15 +708,17 @@ def main():
                     ser = serial.Serial(port, baudrate=115200, write_timeout=2, timeout=0)
                     print("Connected to", port, flush=True)
                     events_buffer = b""
+                    # The board asks again for its page as soon as it sees our data.
                     last_error = None
                 # Read keys at a short interval, send snapshots only every args.interval.
                 if time.monotonic() >= next_send:
-                    payload = build_payload(load_instances())
-                    line = json.dumps(payload, separators=(",", ":")) + "\n"
+                    line = encode_line(build_payload(load_instances(), current_page, current_index,
+                                                     current_question))
                     ser.write(line.encode("utf-8"))
                     next_send = time.monotonic() + args.interval
                 events, events_buffer = parse_events(events_buffer + ser.read(256))
-                handle_events(events)
+                if handle_events(events):
+                    next_send = 0  # answer a page switch right away
             except (OSError, ValueError, serial.SerialException) as exc:
                 # No heartbeat with stale data: the board falls back to "disconnected"
                 # after 12 s. Log the same error only once: under launchd the daemon

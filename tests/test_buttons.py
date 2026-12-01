@@ -88,10 +88,21 @@ class HandleEventTests(unittest.TestCase):
         popen.assert_not_called()
         run.assert_not_called()
 
-    def test_playlist_uses_configured_uri(self):
-        with patch.object(daemon.subprocess, "Popen") as popen:
+    def press_spotify(self, running):
+        not_running = unittest.mock.Mock(returncode=0 if running else 1)
+        with patch.object(daemon.subprocess, "Popen") as popen, \
+                patch.object(daemon.subprocess, "run", return_value=not_running) as run:
             daemon.handle_event({"button": 3})
-        self.assertIn(daemon.SPOTIFY_PLAYLIST, popen.call_args[0][0][-1])
+        self.assertEqual(run.call_args[0][0], ["pgrep", "-xq", "Spotify"])
+        return popen.call_args[0][0][-1]
+
+    def test_spotify_not_running_starts_the_configured_playlist(self):
+        script = self.press_spotify(running=False)
+        self.assertIn(daemon.SPOTIFY_PLAYLIST, script)
+        self.assertIn("play track", script)
+
+    def test_spotify_running_plays_and_pauses(self):
+        self.assertIn("playpause", self.press_spotify(running=True))
 
     def test_claude_opens_in_fixed_dir(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -137,8 +148,8 @@ class EncoderTests(unittest.TestCase):
 
     def test_buttons_in_same_read_still_fire(self):
         with patch.object(daemon.subprocess, "Popen") as popen:
-            daemon.handle_events([{"encoder": 1}, {"button": 7}])
-        self.assertIn("playpause", popen.call_args[0][0][-1])
+            daemon.handle_events([{"encoder": 1}, {"button": 5}])
+        self.assertIn("System Events", popen.call_args[0][0][-1])
 
     def test_collected_steps_are_applied_once(self):
         daemon.queue_volume(1)
@@ -162,23 +173,54 @@ class EncoderTests(unittest.TestCase):
         self.assertEqual(daemon.volume_pending, 0)
 
 
+def agent(session_id, first_seen):
+    return {"session_id": session_id, "first_seen": first_seen}
+
+
 class FocusSessionTests(unittest.TestCase):
-    def test_posts_quoted_session_id(self):
-        with patch.object(daemon, "urlopen") as urlopen:
-            daemon.handle_event({"button": 6, "session_id": "a/b?c"})
+    def setUp(self):
+        daemon.last_focused = None
+
+    def press(self, instances):
+        with patch.object(daemon, "load_instances", return_value=instances), \
+                patch.object(daemon, "urlopen") as urlopen:
+            daemon.handle_event({"button": 6})
+        return urlopen
+
+    def focused(self, urlopen):
         request = urlopen.call_args[0][0]
         self.assertEqual(request.get_method(), "POST")
-        self.assertTrue(request.full_url.endswith("/sessions/a%2Fb%3Fc/focus"))
+        return request.full_url.rsplit("/sessions/", 1)[1]
 
-    def test_without_question_nothing_is_posted(self):
-        for event in ({"button": 6}, {"button": 6, "session_id": ""}, {"button": 6, "session_id": 5}):
-            with patch.object(daemon, "urlopen") as urlopen:
-                daemon.handle_event(event)
-            urlopen.assert_not_called()
+    def test_presses_cycle_through_all_sessions_by_age(self):
+        instances = [agent("new", 30), agent("old", 10), agent("middle", 20)]
+        seen = [self.focused(self.press(instances)) for _ in range(4)]
+        self.assertEqual(seen, ["old/focus", "middle/focus", "new/focus", "old/focus"])
 
-    def test_unknown_session_is_logged_not_raised(self):
-        with patch.object(daemon, "urlopen", side_effect=OSError("HTTP 404")):
-            daemon.handle_event({"button": 6, "session_id": "gone"})
+    def test_session_id_is_quoted(self):
+        self.assertEqual(self.focused(self.press([agent("a/b?c", 1)])), "a%2Fb%3Fc/focus")
+
+    def test_ended_session_restarts_round(self):
+        daemon.last_focused = "gone"
+        self.assertEqual(self.focused(self.press([agent("b", 2), agent("a", 1)])), "a/focus")
+
+    def test_new_session_joins_round(self):
+        self.press([agent("a", 1), agent("b", 2)])
+        self.assertEqual(self.focused(self.press([agent("a", 1), agent("b", 2), agent("c", 3)])), "b/focus")
+
+    def test_without_sessions_nothing_is_posted(self):
+        self.press([]).assert_not_called()
+
+    def test_unfocusable_session_is_skipped_next_time(self):
+        instances = [agent("a", 1), agent("b", 2)]
+        with patch.object(daemon, "load_instances", return_value=instances), \
+                patch.object(daemon, "urlopen", side_effect=OSError("HTTP 404")):
+            daemon.handle_event({"button": 6})
+        self.assertEqual(self.focused(self.press(instances)), "b/focus")
+
+    def test_api_down_is_logged_not_raised(self):
+        with patch.object(daemon, "load_instances", side_effect=ValueError("broken")):
+            daemon.handle_event({"button": 6})
 
 
 class SettingsTests(unittest.TestCase):

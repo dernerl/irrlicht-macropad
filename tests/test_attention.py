@@ -46,12 +46,13 @@ class AttentionTests(unittest.TestCase):
         self.assertEqual(attention_lines(payload["attention"], "de")[1], "Bitte am Mac ansehen")
 
     def test_empty_project_and_question_fall_back_on_board(self):
-        attention = {"session_id": "abc12345", "project": "", "lines": ["", ""], "count": 1}
+        attention = {"session_id": "abc12345", "project": "", "lines": ["", ""], "count": 1,
+                     "index": 0, "age": "4m", "latest": 100}
         payload = daemon.build_payload([])
         payload["attention"] = attention
         self.assertTrue(valid_payload(payload))
         self.assertEqual(attention_lines(attention, "en"),
-                         ["Unknown project", "Check the Mac", "", "#abc12345"])
+                         ["Unknown project", "Check the Mac", "", "waiting 4m"])
         self.assertEqual(attention_lines(attention, "de")[:2],
                          ["Unbekanntes Projekt", "Bitte am Mac ansehen"])
         attention = dict(attention, project="demo", lines=["Proceed?", ""])
@@ -72,7 +73,7 @@ class AttentionTests(unittest.TestCase):
         working = session("working", session_id="other", metrics={"rate_limit": {
             "sampled_at": 200, "windows": [{"window_minutes": 10080, "used_percent": 30, "resets_at": 200},
                                            {"window_minutes": 300, "used_percent": 20, "resets_at": 200}]}})
-        payload = daemon.build_payload([working, session()])
+        payload = daemon.build_payload([working, session()], now=150)  # before the reset at 200
         self.assertEqual([w["pct"] for w in payload["windows"]], [20, 30])
         self.assertEqual(payload["attention"]["session_id"], "test-12345678")
         self.assertTrue(valid_payload(payload))
@@ -80,7 +81,7 @@ class AttentionTests(unittest.TestCase):
     def test_missing_5h_is_not_mislabeled_7d(self):
         data = session(metrics={"rate_limit": {"windows": [
             {"window_minutes": 10080, "used_percent": 12, "resets_at": 200}]}})
-        payload = daemon.build_payload([data])
+        payload = daemon.build_payload([data], now=150)
         self.assertEqual([w["pct"] for w in payload["windows"]], [None, 12])
 
     def test_text_is_bounded_ascii(self):
@@ -90,8 +91,10 @@ class AttentionTests(unittest.TestCase):
         self.assertTrue(payload["attention"]["lines"][1].endswith("..."))
         for lang in ("en", "de"):
             self.assertLessEqual(len(attention_footer(payload["attention"], lang)), 20)
-        many = dict(payload["attention"], count=150)
-        self.assertEqual(attention_footer(many, "en")[-9:], "+149 more")
+        many = dict(payload["attention"], count=150, index=149, age="99d")
+        self.assertEqual(attention_footer(many, "de"), "wartet 99d   150/150")
+        huge = dict(many, count=10**6, index=10**6 - 1)
+        self.assertEqual(len(attention_footer(huge, "en")), 20)
 
     def test_empty_sessions_explicitly_clear_attention(self):
         payload = daemon.build_payload([])
@@ -111,6 +114,64 @@ class AttentionTests(unittest.TestCase):
         with patch.object(daemon, "urlopen", return_value=io.BytesIO(b'{}')):
             with self.assertRaises(ValueError):
                 daemon.load_instances()
+
+
+class QuestionQueueTests(unittest.TestCase):
+    NOW = 10_000
+
+    def queue(self, index=0):
+        instances = [session(session_id="new", waiting_start_time=self.NOW - 60),
+                     session(session_id="old", waiting_start_time=self.NOW - 7200),
+                     session("working", session_id="busy"),
+                     session(session_id="mid", waiting_start_time=self.NOW - 600)]
+        return daemon.build_attention(instances, index, self.NOW)
+
+    def test_oldest_first_with_age_and_position(self):
+        shown = [(a["session_id"], a["age"], a["index"]) for a in map(self.queue, range(3))]
+        self.assertEqual(shown, [("old", "2h", 0), ("mid", "10m", 1), ("new", "1m", 2)])
+        self.assertEqual(self.queue()["count"], 3)
+
+    def test_index_is_clamped(self):
+        self.assertEqual(self.queue(9)["session_id"], "new")
+        self.assertEqual(self.queue(9)["index"], 2)
+
+    def test_latest_is_the_newest_wait_whatever_is_shown(self):
+        self.assertEqual({self.queue(i)["latest"] for i in range(3)}, {self.NOW - 60})
+        self.assertEqual(daemon.build_attention([session(metrics={})], 0, self.NOW)["latest"], 100)
+        self.assertEqual(daemon.build_attention([{"session_id": "x", "state": "waiting"}],
+                                                0, self.NOW)["age"], "--")
+
+    def test_board_accepts_and_rejects(self):
+        payload = daemon.build_payload([session(waiting_start_time=5)], question=4)
+        self.assertTrue(valid_payload(payload))
+        for change in ({"index": 1}, {"index": -1}, {"age": "12345"}, {"latest": -1},
+                       {"latest": 1.5}, {"index": None}):
+            broken = copy.deepcopy(payload)
+            broken["attention"].update(change)
+            self.assertFalse(valid_payload(broken), change)
+
+    def test_footer(self):
+        one = {"age": "4m", "count": 1, "index": 0}
+        self.assertEqual(attention_footer(one, "en"), "waiting 4m")
+        self.assertEqual(attention_footer(dict(one, count=3, index=1), "en"), "waiting 4m       2/3")
+        self.assertEqual(attention_footer(dict(one, count=3, index=1), "de"), "wartet 4m        2/3")
+
+    def test_news(self):
+        old = {"latest": 100}
+        self.assertTrue(display_protocol.attention_is_news(None, old))
+        self.assertTrue(display_protocol.attention_is_news(old, {"latest": 101}))
+        self.assertFalse(display_protocol.attention_is_news(old, {"latest": 100}))  # browsing, age
+        self.assertFalse(display_protocol.attention_is_news(old, {"latest": 50}))  # newest answered
+        self.assertFalse(display_protocol.attention_is_news(old, None))
+
+    def test_question_events(self):
+        daemon.current_question = 0
+        events, _ = daemon.parse_events(b'{"question": 2}\n{"question": -1}\n{"question": "1"}\n')
+        self.assertEqual(events, [{"question": 2}])
+        self.assertTrue(daemon.handle_events(events))
+        self.assertFalse(daemon.handle_events(events))
+        self.assertEqual(daemon.current_question, 2)
+        daemon.current_question = 0
 
 
 class SessionSummaryTests(unittest.TestCase):

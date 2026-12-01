@@ -12,7 +12,7 @@ It is a single Python file with one dependency (pyserial) and runs on the
 ## Install
 
 Normal users never touch this folder: the board carries its own installer.
-Plug the board in with a **data cable**, open the `CIRCUITPY` drive in Finder
+Plug the board in with a **data cable**, open the `MACROPAD` drive in Finder
 and double-click `Mac-Installer/Install.command`. It
 
 - offers to install Irrlicht if it is missing (official `install.sh`),
@@ -20,6 +20,10 @@ and double-click `Mac-Installer/Install.command`. It
 - copies the daemon, pyserial and `Irrlicht Macropad.app` to
   `~/Library/Application Support/irrlicht-macropad/`,
 - sets up a LaunchAgent so the daemon runs from login on.
+
+Next to it on the drive lies `README.txt`, a short plain-text version of these
+steps for someone who only has the board. Its source is `board-readme.txt` in
+this folder.
 
 From the repo, `mac-host-daemon/Install.command` does the same (it takes
 pyserial from `.venv`, see [Development](#development)). Run it again to
@@ -51,14 +55,21 @@ reset times ("Th 19:00"); the board translates them.
 
 | Key | Action | How |
 |---|---|---|
-| 1 | Switch screen (mascot ↔ usage, or usage ↔ question) | board only, sends nothing |
+| 1 | Switch screen (pages → home → waiting question → pages) | board only, sends nothing |
 | 2 | Dictation with [Handy](https://github.com/cjpais/Handy) **while held** (Handy in push-to-talk mode) | starts Handy in the background if needed (`open -g`), then holds Option+Space via CGEvent (JXA) until release |
-| 3 | Play a Spotify playlist | `tell application "Spotify" to play track …` |
+| 3 | Spotify: not running → start it with the playlist; running → play/pause | `pgrep -x Spotify`, then `play track …` or `playpause` |
 | 4 | New Ghostty window running `claude` in `MACROPAD_CLAUDE_DIR` | Ghostty AppleScript (1.3+): `initial working directory`, `initial input` |
 | 5 | Lock screen | Ctrl+Cmd+Q via System Events |
-| 6 | Bring the session whose question is on screen to the front | Irrlicht API `POST /api/v1/sessions/{id}/focus` |
-| 7 (encoder push) | Spotify play/pause | `tell application "Spotify" to playpause` |
-| Encoder turn | Mac volume, 5 % per detent, clockwise louder | own thread, see below |
+| 6 | Bring the next open session to the front, one per press, ordered by `first_seen` | Irrlicht API `POST /api/v1/sessions/{id}/focus` |
+| Encoder turn on the audio page | Mac volume, 5 % per detent, clockwise louder | own thread, see below |
+| Session picked on the board | Bring it to the front | `{"focus": id}` → Irrlicht `POST /api/v1/sessions/{id}/focus` |
+
+The board also reports which page it shows (`{"page": name}`); every snapshot
+then carries that page's data: the session list, or one session for the
+detail page (`{"page": "detail", "index": N}`), or the 5-hour curve with a
+projection for the forecast page. For that curve the daemon remembers one
+usage sample per minute of the current 5-hour window, in memory only. `--dry-run` prints a snapshot
+with the detail of the most urgent session.
 
 Volume changes run in a separate thread and are batched: a sleeping USB audio
 device can block `set volume` for several seconds, which must not hold up
@@ -73,7 +84,7 @@ Trigger an action without the board:
 
 ```bash
 python3 irrlicht_daemon.py --button 3          # key 2 is held for 3 s
-python3 irrlicht_daemon.py --button 6 --session-id <id>
+python3 irrlicht_daemon.py --button 6          # next session
 ```
 
 ## Permissions
@@ -101,8 +112,7 @@ Irrlicht Macropad.app/Contents/MacOS/irrlicht-macropad /usr/bin/python3 -u irrli
 The launcher (`launcher/launcher.c`, a few lines of C) spawns Python as a
 child with `posix_spawn` and keeps running, so Python and `osascript` count as
 started by the app and every prompt names "Irrlicht Macropad". It forwards
-SIGTERM to Python and passes the exit code back to launchd. See
-[ADR 0005](../docs/adr/0005-launcher-app-for-permission-prompts.md).
+SIGTERM to Python and passes the exit code back to launchd.
 
 The app is **checked in as a build** (universal, ad-hoc signed) and goes to
 every Mac via the board. macOS ties permissions to the signature: the same
@@ -157,11 +167,14 @@ daemon instead of an old question.
 
 ### Board → Mac
 
-Keys 2–7 send `{"button": N}` (7 = encoder push), encoder turns
-`{"encoder": N}` with N detents (clockwise positive). Key 6 adds the
-`session_id` of the question on screen; key 2 also reports its release as
-`{"button": 2, "released": true}`. The daemon reads the port every 50 ms
-without blocking; snapshots still go out every `--interval` seconds.
+Keys 2–6 send `{"button": N}`; key 2 also reports its release as
+`{"button": 2, "released": true}`. The knob belongs to the page on screen, so
+the board sends only the result: `{"page": name}` (the detail page adds
+`"index"`), `{"question": N}`, `{"focus": session_id}`, and on the entered
+audio page `{"encoder": N}` with N detents (clockwise positive). Full table in
+`../docs/architecture.md`. The daemon reads the port every 50 ms without
+blocking; a page or question switch is answered right away, other snapshots go
+out every `--interval` seconds.
 
 ## Development
 
@@ -192,7 +205,7 @@ Tests, from the repo root: `python3 -m unittest discover -s tests -v`
 | Symptom | Cause / fix |
 |---|---|
 | Log says "No Adafruit data port found" once | Normal without a board; the daemon connects when it is plugged in. Same errors are logged only once. |
-| Display has power but waits for the daemon, no `/dev/cu.usbmodem*`, no `CIRCUITPY` | Charge-only USB cable without data lines. Use another cable. |
+| Display has power but waits for the daemon, no `/dev/cu.usbmodem*`, no `MACROPAD` | Charge-only USB cable without data lines. Use another cable. |
 | Display waits for the daemon although the board is found | Irrlicht is not running (API on port 7837): `curl -s http://127.0.0.1:7837/api/v1/sessions` |
 | Only one `usbmodem` port | `boot.py` missing or not active yet: copy it and hard-reset the board (unplug/replug). |
 | Keys 2 and 5 do nothing | Accessibility for "Irrlicht Macropad" is off. |

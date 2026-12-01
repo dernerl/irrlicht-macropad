@@ -56,16 +56,18 @@ is not found, try `0x3D`.
 
 Each button: one leg to its GPIO, the other leg to a shared GND rail. The
 firmware uses the internal pull-up, so a pressed key reads LOW. No external
-resistors needed.
+resistors needed. The buttons do not fit across the breadboard's centre gap;
+they lie in front of the board on soldered jumpers, see
+[bom.md](bom.md#buttons-wires-instead-of-the-centre-gap).
 
 | Key | KB2040 pin | Function (see the README keymap) |
 |---|---|---|
 | 1 | `D2` | Status screen (handled on the board) |
 | 2 | `D3` | Dictation, hold to talk |
-| 3 | `D4` | Spotify playlist |
+| 3 | `D4` | Spotify (start with playlist, then play/pause) |
 | 4 | `D5` | New `claude` session in Ghostty |
 | 5 | `D6` | Lock screen |
-| 6 | `D7` | Jump to the waiting session |
+| 6 | `D7` | Next open session |
 
 ## Rotary encoder (KY-040 / EC11 breakout)
 
@@ -82,7 +84,8 @@ The breakout has five pins: `CLK`, `DT`, `SW`, `+`, `GND`.
 Connect `+` only to `3V`, never to `RAW`: the module's pull-ups hang on `+`,
 and 5 V would reach the GPIOs. `CLK`/`DT` must sit on two GPIOs with
 consecutive numbers (`rotaryio` on the RP2040); `D8`/`D9` are GPIO8/9. The push
-button counts as key 7 (Spotify play/pause), rotation sets the Mac volume.
+button and the rotation act on the page on screen (pages, session list,
+volume); see `architecture.md`.
 
 ## Free pins
 
@@ -97,4 +100,4 @@ for the OLED, the buttons and the encoder.
 ## USB cable
 
 Use a USB-C cable with data lines. A charge-only cable powers the board (LEDs
-light up) but the Mac sees neither the `CIRCUITPY` drive nor the serial ports.
+light up) but the Mac sees neither the board's drive nor the serial ports.

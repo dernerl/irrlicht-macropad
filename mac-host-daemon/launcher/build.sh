@@ -20,7 +20,7 @@ cp -X "$HERE/Info.plist" "$APP/Contents/Info.plist"
 # German text for the Automation prompt; English is the base in Info.plist.
 mkdir -p "$APP/Contents/Resources/de.lproj"
 cp -X "$HERE/de.lproj/InfoPlist.strings" "$APP/Contents/Resources/de.lproj/"
-# Icon from tools/make_assets.py (ADR 0006). actool (needs Xcode) turns it into
+# Icon from tools/make_assets.py. actool (needs Xcode) turns it into
 # Assets.car for macOS 26+ and AppIcon.icns for older systems; with only an
 # .icns, macOS 26+ puts the icon in a grey tile.
 xcrun actool --compile "$APP/Contents/Resources" --platform macosx \

@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Irrlicht Macropad — installer for the Mac host daemon.
 #
-# Lives on the board (CIRCUITPY/Mac-Installer/, see firmware/sync-to-board.sh)
+# Lives on the board (MACROPAD/Mac-Installer/, see firmware/sync-to-board.sh)
 # and in the repo. Double-clicking it in Finder opens it in Terminal.
 #
 #   Install.command               install or update
@@ -15,7 +15,7 @@
 # the same across updates. pyserial sits as a folder next to the daemon, no
 # venv needed.
 #
-# The LaunchAgent starts Python through "Irrlicht Macropad.app" (ADR 0005), so
+# The LaunchAgent starts Python through "Irrlicht Macropad.app", so
 # permission prompts name that app instead of python3 or DeRez.
 #
 # Settings go into the LaunchAgent's environment. Set them when running the
@@ -31,8 +31,6 @@ set -eu
 SRC=${0:A:h}
 DEST="$HOME/Library/Application Support/irrlicht-macropad"
 LABEL=io.github.dernerl.irrlicht-macropad
-# Pre-release label/bundle id; removed on install (its permissions are gone anyway).
-OLD_ID=de.yolo.irrlicht-macropad
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/irrlicht-daemon.log"
 PY=/usr/bin/python3
@@ -52,8 +50,6 @@ xml()  { local s=$1; s=${s//&/&amp;}; s=${s//</&lt;}; s=${s//>/&gt;}; print -r -
 
 stop_daemon() {
     launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
-    launchctl bootout "$DOMAIN/$OLD_ID" 2>/dev/null || true
-    rm -f "$HOME/Library/LaunchAgents/$OLD_ID.plist"
     # Daemons started by hand would fight the new one for the port.
     pkill -f irrlicht_daemon.py 2>/dev/null || true
 }
@@ -63,7 +59,6 @@ if [[ ${1:-} == --uninstall ]]; then
     rm -f "$PLIST"
     rm -rf "$DEST"
     tccutil reset All "$BUNDLE_ID" >/dev/null 2>&1 || true
-    tccutil reset All "$OLD_ID" >/dev/null 2>&1 || true
     msg "Irrlicht Macropad daemon removed (log kept: $LOG)." \
         "Irrlicht-Macropad-Daemon entfernt (Log bleibt: $LOG)."
     exit 0
@@ -73,7 +68,7 @@ say ""
 msg "  Irrlicht Macropad — installation" "  Irrlicht-Macropad — Installation"
 say ""
 
-# 1. Irrlicht: provides the display data and brings the session forward on key 6.
+# 1. Irrlicht: provides the display data and brings sessions forward on key 6.
 if [[ -d /Applications/Irrlicht.app ]]; then
     msg "✓ Irrlicht is installed" "✓ Irrlicht ist installiert"
 else

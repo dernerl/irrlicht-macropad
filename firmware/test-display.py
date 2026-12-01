@@ -6,6 +6,7 @@
 #
 # To test, copy it to CIRCUITPY as code.py:
 #   cp test-display.py /Volumes/CIRCUITPY/code.py
+# (/Volumes/MACROPAD/code.py on a board that already ran our boot.py)
 #
 # Wiring (see ../docs/wiring.md):
 #   OLED VCC -> + rail -> KB2040 3V
