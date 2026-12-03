@@ -13,7 +13,7 @@
 
 </div>
 
-<p align="center"><img src="assets/pages-demo.svg" width="620" alt="The display going through its screens: usage, sessions, detail, forecast, audio, focus timer, home and a waiting question"></p>
+<p align="center"><img src="assets/pages-demo.svg" width="460" alt="The display going through its screens: usage, sessions, detail, forecast, audio, focus timer, home and a waiting question"></p>
 
 > An unofficial hardware companion for [Irrlicht](https://github.com/ingo-eichhorst/Irrlicht).
 > Irrlicht puts a light per coding-agent session in your menu bar. This project
@@ -50,7 +50,9 @@
 
 **Turn** the knob to change pages. **Press** it to use the page you are on.
 
-<p align="center"><img src="assets/pages.svg" width="100%" alt="All eight screens of the macropad with one line on what each is for"></p>
+<p align="center"><img src="images/macropad-knob.webp" width="360" alt="Short clip of the real device: home screen, forecast, audio, focus timer and usage"><br><sub>The real thing, set to German. Pages with private session names are cut out.</sub></p>
+
+<p align="center"><img src="assets/pages.svg" width="600" alt="All eight screens of the macropad with one line on what each is for"></p>
 
 | Page | Answers the question | Press the knob to |
 |---|---|---|
