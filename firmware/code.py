@@ -710,7 +710,11 @@ def show(screen):
     """Swap the splash content: the mascot or the current page."""
     global current_screen
     current_screen = screen
-    splash[0] = mascot_group if screen == "mascot" else page_groups[PAGES[page]]
+    group = mascot_group if screen == "mascot" else page_groups[PAGES[page]]
+    # Setting the group that is already there raises "Layer already in a group",
+    # e.g. when a question is left for the page it covered.
+    if splash[0] is not group:
+        splash[0] = group
 
 
 def request_page():

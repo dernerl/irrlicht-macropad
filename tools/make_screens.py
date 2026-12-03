@@ -80,6 +80,11 @@ class Group(list):
         super().__init__()
         self.hidden, self.x, self.y = False, 0, 0
 
+    def __setitem__(self, index, layer):
+        if any(layer is item for item in self):
+            raise ValueError("Layer already in a group")  # like CircuitPython
+        super().__setitem__(index, layer)
+
 
 class Label:
     def __init__(self, _font, text="", anchor_point=None, scale=1):
