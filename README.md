@@ -69,6 +69,8 @@ to change, see [mac-host-daemon/README.md](mac-host-daemon/README.md).
 
 A working breadboard prototype, used daily. The final build goes into a found
 vintage tin box on a custom PCB; see the [roadmap](ROADMAP.md).
+So far it has only been tested on one Mac; a fresh install elsewhere may need
+a nudge, and reports are welcome.
 
 <p align="center"><img src="images/tin-case.jpg" width="320" alt="The blue vintage tin box that will become the case"></p>
 
