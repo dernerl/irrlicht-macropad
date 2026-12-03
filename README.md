@@ -4,7 +4,7 @@
 
 # irrlicht-macropad
 
-**Your Claude Code sessions on a desk display, with keys that act on them.**
+**Turn a knob to see what Claude Code is doing. Press it to jump right in.**
 
 [![License](https://img.shields.io/badge/license-MIT-orange?color=%23FF9500)](LICENSE)
 ![CircuitPython](https://img.shields.io/badge/CircuitPython-10.x-8B5CF6)
@@ -12,6 +12,8 @@
 ![Status](https://img.shields.io/badge/status-breadboard%20prototype-lightgrey)
 
 </div>
+
+<p align="center"><img src="assets/pages-demo.svg" width="620" alt="The display going through its screens: usage, sessions, detail, forecast, audio, focus timer, home and a waiting question"></p>
 
 > An unofficial hardware companion for [Irrlicht](https://github.com/ingo-eichhorst/Irrlicht).
 > Irrlicht puts a light per coding-agent session in your menu bar. This project
@@ -32,12 +34,8 @@
 - **A wisp with a mood.** The home screen shows the clock, how many sessions
   work, wait, are ready or failed, and the pixel wisp next to it: sleepy when
   nothing runs, flickering while Claude works, hopping when someone waits.
-- **Pages on a knob.** Turn the knob to flip between usage, a list of all your
-  sessions (what waits for you on top), a detail page per session (task,
-  branch, model, mode, context fill), a 5-hour forecast (the usage curve of
-  the current window and when you will probably hit the limit), audio and a
-  focus timer. Press it on the list, turn to
-  pick a session, press again and its terminal comes to the front.
+- **Six pages on one knob.** Usage, sessions, detail, forecast, audio and a focus
+  timer. See [Pages](#pages).
 - **Plug in and go.** The board carries its own Mac installer. Plug it in, double-click
   `Install.command` on the `MACROPAD` drive, done.
 
@@ -47,6 +45,29 @@
   <img src="images/breadboard-prototype.jpg" width="49%" alt="Early breadboard prototype with KB2040 and six keys">
   <img src="images/oled-usage-screen.jpg" width="49%" alt="An early version of the usage page next to a terminal running Claude Code">
 </p>
+
+## Pages
+
+**Turn** the knob to change pages. **Press** it to use the page you are on.
+
+<p align="center"><img src="assets/pages.svg" width="100%" alt="All eight screens of the macropad with one line on what each is for"></p>
+
+| Page | Answers the question | Press the knob to |
+|---|---|---|
+| **Usage** | How much of my Claude limits is gone, and when do they reset? | – |
+| **Sessions** | Which sessions are open, and which one needs me? | pick a session and open its terminal |
+| **Detail** | What is this session working on? Shows task, branch, model and how full its context is | flip through sessions and open one |
+| **Forecast** | Will my 5-hour limit last, or when will I hit it? | – |
+| **Audio** | – | set the volume by turning |
+| **Focus** | How long until my break? | set a timer from 1 to 90 minutes |
+
+Two more screens come without turning. The **home screen** shows the clock, how
+many sessions work or wait, and a wisp that gets restless when Claude needs you.
+A **question** takes over the display as soon as a session waits for you.
+
+The dots on the right show which page you are on. A running timer keeps its bar
+there on every page. The pictures come from the real firmware, with made-up
+sessions.
 
 ## Keys
 
@@ -182,6 +203,7 @@ that carries one JSON object per line in both directions. More in
 ```sh
 python3 -m unittest discover -s tests -v   # protocol, rendering logic, key dispatch
 python3 tools/make_assets.py               # regenerate logo, icons, key map
+python3 tools/make_screens.py <font.bdf>   # regenerate the page pictures (font link in the script)
 node tools/make_breadboard.mjs             # regenerate the breadboard map
 tools/make_diagram.sh                      # regenerate the "How it works" diagram (needs archify)
 ```

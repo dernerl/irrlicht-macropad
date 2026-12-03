@@ -18,6 +18,8 @@ Python daemon on the Mac. Start with `README.md` and `docs/architecture.md`.
   edit the JSON, not the SVG.
 - `assets/breadboard.svg` comes from `docs/breadboard.html` via
   `node tools/make_breadboard.mjs`; edit the HTML, not the SVG.
+- `assets/pages.svg` and `assets/pages-demo.svg` come from `tools/make_screens.py`,
+  which runs the real firmware. Run it again after changing a page.
 - Visible effects (windows, locks, dictation) need a manual check on hardware;
   mocked tests only prove dispatch.
 - `boot.py` labels the board drive `MACROPAD`; a freshly flashed board shows
