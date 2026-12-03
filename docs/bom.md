@@ -6,7 +6,7 @@ shipping. Wiring: [wiring.md](wiring.md).
 
 | # | Part | Qty | Approx. price | Notes |
 |---|------|-----|---------------|-------|
-| 1 | [Adafruit KB2040](https://www.adafruit.com/product/5302) (RP2040, Pro Micro footprint) | 1 | 8.90 EUR | Ships without headers; solder two 12-pin strips |
+| 1 | [Adafruit KB2040](https://www.adafruit.com/product/5302) (RP2040, Pro Micro footprint) | 1 | 8.90 EUR | Ships without headers; solder two 13-pin strips |
 | 2 | Waveshare 1.3" OLED, 128×64, SH1106, I2C, single colour | 1 | 6.70 EUR | 4-pin header, no STEMMA QT connector. Any SH1106 128×64 I2C module should work |
 | 3 | Tactile push button, 6×6 mm, through-hole, 4 pins | 6 | 0.09 EUR each | **Does not sit across the breadboard's centre gap**, see below |
 | 4 | KY-040 rotary encoder on a breakout board (EC11 type, with push switch) | 1 | 1.60 EUR | The `SW` pin is the push button |
@@ -15,7 +15,7 @@ shipping. Wiring: [wiring.md](wiring.md).
 | 7 | Breadboard (full size) | 1 | — | Any standard 830-point board |
 | 8 | USB-C cable **with data lines** | 1 | — | A charge-only cable powers the board but the Mac cannot see it |
 
-Pin headers for the KB2040 (2× 12 pins, 2.54 mm) are usually in the parts box;
+Pin headers for the KB2040 (2× 13 pins, 2.54 mm) are usually in the parts box;
 otherwise add them to the order. Female-to-female jumpers alone do not fit a
 breadboard.
 

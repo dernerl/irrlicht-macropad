@@ -42,8 +42,10 @@
   `Install.command` on the `MACROPAD` drive, done.
 
 <p align="center">
-  <img src="images/breadboard-prototype.jpg" width="49%" alt="Breadboard prototype with KB2040, six keys and an encoder">
-  <img src="images/oled-usage-screen.jpg" width="49%" alt="The OLED showing usage bars next to a terminal running Claude Code">
+  <img src="images/macropad-front.jpg" width="49%" alt="The prototype: OLED with the wisp, knob and six keys with hand-drawn labels">
+  <img src="images/macropad-wiring.jpg" width="49%" alt="Back of the prototype: KB2040 on the breadboard with all jumper wires">
+  <img src="images/breadboard-prototype.jpg" width="49%" alt="Early breadboard prototype with KB2040 and six keys">
+  <img src="images/oled-usage-screen.jpg" width="49%" alt="An early version of the usage page next to a terminal running Claude Code">
 </p>
 
 ## Keys
@@ -83,7 +85,13 @@ About 25 € of parts. A little soldering: the board's pin headers and two wires
 - 6 tactile switches (6×6 mm), 1 rotary encoder with push switch (KY-040 / EC11)
 - Breadboard, jumper wires, a USB-C **data** cable
 
-Full list in [docs/bom.md](docs/bom.md), pin map in [docs/wiring.md](docs/wiring.md).
+Full list in [docs/bom.md](docs/bom.md), pin map in [docs/wiring.md](docs/wiring.md),
+which hole each wire goes into in the
+[breadboard map](docs/wiring.md#breadboard-map).
+
+Building it with Claude Code? This repo ships two skills that Claude loads by
+itself: `kb2040-pinout` (which pin is where) and `oled-display` (display setup
+and fault finding).
 
 ## Install
 
@@ -174,7 +182,8 @@ that carries one JSON object per line in both directions. More in
 ```sh
 python3 -m unittest discover -s tests -v   # protocol, rendering logic, key dispatch
 python3 tools/make_assets.py               # regenerate logo, icons, key map
-tools/make_diagram.sh                      # regenerate the diagram above (needs archify)
+node tools/make_breadboard.mjs             # regenerate the breadboard map
+tools/make_diagram.sh                      # regenerate the "How it works" diagram (needs archify)
 ```
 
 ## Credits

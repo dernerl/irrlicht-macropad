@@ -16,6 +16,8 @@ Python daemon on the Mac. Start with `README.md` and `docs/architecture.md`.
 - The README diagram `assets/how-it-works.svg` comes from
   `docs/diagrams/how-it-works.json` via `tools/make_diagram.sh` (archify 3.3+);
   edit the JSON, not the SVG.
+- `assets/breadboard.svg` comes from `docs/breadboard.html` via
+  `node tools/make_breadboard.mjs`; edit the HTML, not the SVG.
 - Visible effects (windows, locks, dictation) need a manual check on hardware;
   mocked tests only prove dispatch.
 - `boot.py` labels the board drive `MACROPAD`; a freshly flashed board shows

@@ -10,14 +10,24 @@ Check them against the silkscreen of your own board before wiring.
 
 ## Header pin order
 
-Read from the silkscreen of the board used here. Column 1 is the USB-C end.
+Column 1 is the USB-C end. Source: [Adafruit's pinout](https://learn.adafruit.com/adafruit-kb2040/pinouts),
+checked against the board used here.
 
-| Column | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **back** | `D-` | `RAW` | `G` | `RST` | `3V` | `A3` | `A2` | `A1` | `A0` | `CLK` | `MI` | `MO` |
-| **front** | `D+` | `TX` | `RX` | `GND` | `2` | `3` | `4` | `5` | `6` | `7` | `8` | `9` |
+| Column | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **back** | `D-` | `RAW` | `GND` | `RST` | `3V` | `A3` | `A2` | `A1` | `A0` | `SCK` | `MISO` | `MOSI` | `D10` |
+| **front** | `D+` | `D0`/`TX` | `D1`/`RX` | `GND` | `GND` | `D2` | `D3` | `D4` | `D5` | `D6` | `D7` | `D8` | `D9` |
 
-The front row has exactly **one** `GND` (not two as on a classic Pro Micro).
+The front row has **two** `GND` pins in a row, so `D2` sits in column 6.
+
+## Breadboard map
+
+![Breadboard map: every wire of the OLED, six keys and encoder](../assets/breadboard.svg)
+
+[breadboard.html](breadboard.html) is the same map with a list of every wire;
+download it and open it in a browser. The photo shows the real thing:
+
+<img src="../images/macropad-wiring.jpg" width="420" alt="Back of the prototype: KB2040 on the breadboard with all jumper wires">
 
 ## 0. Solder the headers
 

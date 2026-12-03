@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>irrlicht-macropad: breadboard map</title>
+<style>
+  :root{
+    --page-bg:#17181b; --dot:#202226; --card-bg:#1d1e22; --card-border:#2a2b2f;
+    --amber:#d9a441; --ink:#cfd2d6; --ink-dim:#86898f; --ok:#6fbf8a; --warn:#e0776b;
+    --bb-body:#e9eaec; --bb-hole:#5c6067; --bb-body-edge:#c7c9cd;
+    --w-brown:#8a6a4b; --w-red:#e2564a; --w-orange:#e08a3c; --w-yellow:#e8c14a;
+    --w-jumper:#9aa0a8; --w-green:#4caf6e; --w-blue:#4a90d9; --w-purple:#a77fd8;
+    --rail-red:#d0564c; --rail-blue:#4a7fd0;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:radial-gradient(circle at 1px 1px, var(--dot) 1.1px, transparent 1.1px) 0 0/22px 22px, var(--page-bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;
+    padding:48px 18px 72px;
+    display:flex; flex-direction:column; align-items:center; gap:32px;
+  }
+  .intro{max-width:680px; text-align:center; display:flex; flex-direction:column; gap:10px;}
+  .eyebrow{font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--amber); font-weight:600;}
+  h1{font-size:clamp(21px,3.4vw,29px); line-height:1.25; margin:0; font-weight:650; color:#f2f3f5;}
+  .intro p{margin:0; font-size:14.5px; line-height:1.6; color:var(--ink-dim); max-width:58ch; margin-inline:auto;}
+  h2{font-size:15px; font-weight:650; color:#f2f3f5; margin:0 0 12px; width:100%;}
+  section{max-width:960px; width:100%;}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; color:var(--amber); background:rgba(217,164,65,.1); padding:1px 5px; border-radius:4px;}
+
+  .map-wrap{
+    background:var(--card-bg); border:1px solid var(--card-border); border-radius:14px;
+    padding:14px; overflow-x:auto;
+  }
+  .map-wrap svg{display:block; min-width:900px; width:100%; height:auto;}
+
+  table{border-collapse:collapse; width:100%; font-size:13px;
+    background:var(--card-bg); border:1px solid var(--card-border); border-radius:12px; overflow:hidden;}
+  th,td{text-align:left; padding:9px 12px; border-bottom:1px solid var(--card-border);}
+  th{font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-dim); font-weight:600;}
+  tr:last-child td{border-bottom:none;}
+  td b{color:#f2f3f5;}
+  .swatch{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:7px; vertical-align:-1px;}
+
+  .note{border-radius:12px; padding:13px 15px; font-size:13.5px; line-height:1.6;
+    border:1px solid var(--card-border); background:var(--card-bg); margin-top:14px;}
+  .note.warn{border-color:rgba(224,119,107,.4); background:rgba(224,119,107,.07);}
+  .note.warn b{color:var(--warn);}
+  .note.ok{border-color:rgba(111,191,138,.35); background:rgba(111,191,138,.06);}
+  .note.ok b{color:var(--ok);}
+  .note p{margin:0 0 8px;} .note p:last-child{margin:0;}
+  ul{margin:8px 0 0; padding-left:20px; font-size:13.5px; line-height:1.65;}
+  li{margin-bottom:5px;}
+</style>
+
+<div class="intro">
+  <h1>Breadboard map: OLED, six keys, encoder</h1>
+  <p>Which wire goes into which hole. USB-C points left; column 1 is the first pin next to it. Both pin rows have 13 pins.</p>
+</div>
+
+<section>
+  <div class="map-wrap"><svg id="map" viewBox="0 0 1230 660" role="img" aria-label="Breadboard seen from above: KB2040 on the left, OLED on the right, six keys and a rotary encoder in front"></svg></div>
+</section>
+
+<section>
+  <h2>As a list</h2>
+  <table>
+    <tr><th>Wire</th><th>From</th><th>To</th><th>Why</th></tr>
+    <tr><td><span class="swatch" style="background:var(--w-jumper)"></span><b>3V jumper</b></td><td>column 5, row i</td><td>red + rail (top)</td><td>power on the rail</td></tr>
+    <tr><td><span class="swatch" style="background:var(--w-jumper)"></span><b>GND jumper</b></td><td>column 3, row i</td><td>blue − rail (top)</td><td>ground on the rail</td></tr>
+    <tr><td><span class="swatch" style="background:var(--w-red)"></span><b>OLED VCC</b></td><td>OLED pin 1</td><td>+ rail, column 21</td><td>3.3 V</td></tr>
+    <tr><td><span class="swatch" style="background:var(--w-brown)"></span><b>OLED GND</b></td><td>OLED pin 2</td><td>− rail, column 19</td><td>ground</td></tr>
+    <tr><td><span class="swatch" style="background:var(--w-orange)"></span><b>OLED SCL</b></td><td>OLED pin 3</td><td>column 8, row i (<code>A1</code>)</td><td>I2C clock</td></tr>
+    <tr><td><span class="swatch" style="background:var(--w-yellow)"></span><b>OLED SDA</b></td><td>OLED pin 4</td><td>column 9, row i (<code>A0</code>)</td><td>I2C data</td></tr>
+    <tr><td><span class="swatch" style="background:var(--w-green)"></span><b>Key 1 signal</b></td><td>key, one side</td><td>hole b6 (<code>D2</code>)</td><td>LOW when pressed</td></tr><tr><td><span class="swatch" style="background:var(--w-blue)"></span><b>Key 1 GND</b></td><td>key, other side</td><td>− rail, column 26</td><td>ground</td></tr>
+    <tr><td><span class="swatch" style="background:var(--w-green)"></span><b>Key 2 signal</b></td><td>key, one side</td><td>hole b7 (<code>D3</code>)</td><td>LOW when pressed</td></tr><tr><td><span class="swatch" style="background:var(--w-blue)"></span><b>Key 2 GND</b></td><td>key, other side</td><td>− rail, column 27</td><td>ground</td></tr>
+    <tr><td><span class="swatch" style="background:var(--w-green)"></span><b>Key 3 signal</b></td><td>key, one side</td><td>hole b8 (<code>D4</code>)</td><td>LOW when pressed</td></tr><tr><td><span class="swatch" style="background:var(--w-blue)"></span><b>Key 3 GND</b></td><td>key, other side</td><td>− rail, column 28</td><td>ground</td></tr>
+    <tr><td><span class="swatch" style="background:var(--w-green)"></span><b>Key 4 signal</b></td><td>key, one side</td><td>hole b9 (<code>D5</code>)</td><td>LOW when pressed</td></tr><tr><td><span class="swatch" style="background:var(--w-blue)"></span><b>Key 4 GND</b></td><td>key, other side</td><td>− rail, column 29</td><td>ground</td></tr>
+    <tr><td><span class="swatch" style="background:var(--w-green)"></span><b>Key 5 signal</b></td><td>key, one side</td><td>hole b10 (<code>D6</code>)</td><td>LOW when pressed</td></tr><tr><td><span class="swatch" style="background:var(--w-blue)"></span><b>Key 5 GND</b></td><td>key, other side</td><td>− rail, column 30</td><td>ground</td></tr>
+    <tr><td><span class="swatch" style="background:var(--w-green)"></span><b>Key 6 signal</b></td><td>key, one side</td><td>hole b11 (<code>D7</code>)</td><td>LOW when pressed</td></tr><tr><td><span class="swatch" style="background:var(--w-blue)"></span><b>Key 6 GND</b></td><td>key, other side</td><td>− rail, column 31</td><td>ground</td></tr>
+    <tr><td><span class="swatch" style="background:var(--w-blue)"></span><b>Encoder CLK</b></td><td>KY-040</td><td>hole b12 (<code>D8</code>)</td><td>rotation</td></tr>
+    <tr><td><span class="swatch" style="background:var(--w-green)"></span><b>Encoder DT</b></td><td>KY-040</td><td>hole b13 (<code>D9</code>)</td><td>rotation</td></tr>
+    <tr><td><span class="swatch" style="background:var(--w-yellow)"></span><b>Encoder SW</b></td><td>KY-040</td><td>hole i13 (<code>D10</code>)</td><td>press</td></tr>
+    <tr><td><span class="swatch" style="background:var(--w-orange)"></span><b>Encoder +</b></td><td>KY-040</td><td>+ rail, column 36</td><td>3.3 V, never <code>RAW</code></td></tr>
+    <tr><td><span class="swatch" style="background:var(--w-red)"></span><b>Encoder GND</b></td><td>KY-040</td><td>− rail, column 37</td><td>ground (red here!)</td></tr>
+  </table>
+
+  <div class="note warn"><p><b>Trust the printed labels, not the wire colours.</b> On this build red is + on the OLED, but red is GND on the encoder.</p></div>
+  <div class="note warn"><p><b>Encoder + goes to 3.3 V, never to RAW.</b> RAW carries 5 V, which can damage the pins.</p></div>
+  <div class="note warn"><p><b>Cover the spare key legs.</b> They are bare metal. If one touches a wire of another key, it acts like a key press.</p></div>
+  <div class="note"><p><b>Before you plug in:</b></p>
+    <ul>
+      <li>The KB2040 must straddle the centre gap. Otherwise its two pin rows are shorted.</li>
+      <li>Some breadboards split their power rails in the middle. If yours does, bridge both halves with a jumper.</li>
+      <li>The OLED uses <code>A0</code>/<code>A1</code> because the pins named SDA/SCL only exist on the STEMMA QT plug.</li>
+    </ul>
+  </div>
+</section>
+
+<script>
+// Drawing code for the map. tools/make_breadboard.mjs runs it too and writes
+// assets/breadboard.svg, so edit it here only. x(c) is breadboard column c.
+(function(){
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.getElementById("map");
+  const P = 22, X0 = 60, COLS = 39;
+  const x = c => X0 + (c - 1) * P;
+  const Y = {
+    blueTop: 60, redTop: 82,
+    j: 126, i: 148, h: 170, g: 192, f: 214,
+    e: 280, d: 302, c: 324, b: 346, a: 368,
+    blueBot: 412, redBot: 434
+  };
+  const BOARD_L = 34, BOARD_R = x(COLS) + 48;
+
+  const el = (n, at) => {
+    const e = document.createElementNS(NS, n);
+    for (const k in at) e.setAttribute(k, at[k]);
+    return e;
+  };
+  const add = (n, at, txt) => {
+    const e = el(n, at);
+    if (txt != null) e.textContent = txt;
+    svg.appendChild(e);
+    return e;
+  };
+  add("rect", {x: BOARD_L, y: 40, width: BOARD_R - BOARD_L, height: 414,
+    rx: 8, fill: "var(--bb-body)", stroke: "var(--bb-body-edge)"});
+  add("rect", {x: BOARD_L, y: Y.f + 14, width: BOARD_R - BOARD_L, height: Y.e - Y.f - 28,
+    fill: "#d3d5d9"});
+  const railLine = (y, color) => add("line",
+    {x1: x(1) - 14, y1: y, x2: x(COLS) + 14, y2: y, stroke: color, "stroke-width": 1.6, opacity: .75});
+  railLine(Y.blueTop - 13, "var(--rail-blue)");
+  railLine(Y.redTop + 13, "var(--rail-red)");
+  railLine(Y.blueBot - 13, "var(--rail-blue)");
+  railLine(Y.redBot + 13, "var(--rail-red)");
+  const hole = (cx, cy) => add("rect",
+    {x: cx - 3.4, y: cy - 3.4, width: 6.8, height: 6.8, rx: 1.4, fill: "var(--bb-hole)"});
+  ["j","i","h","g","f","e","d","c","b","a"].forEach(r => {
+    for (let c = 1; c <= COLS; c++) hole(x(c), Y[r]);
+  });
+  [Y.blueTop, Y.redTop, Y.blueBot, Y.redBot].forEach(yy => {
+    for (let c = 1; c <= COLS; c++) hole(x(c), yy);
+  });
+  const lbl = (tx, ty, txt, extra) => add("text", Object.assign(
+    {x: tx, y: ty, "font-size": 9.5, fill: "#7c8088", "text-anchor": "middle",
+     "font-family": "ui-monospace, Menlo, monospace"}, extra || {}), txt);
+  for (let c = 1; c <= COLS; c++)
+    if (c === 1 || c % 5 === 0) { lbl(x(c), Y.j - 12, c); lbl(x(c), Y.a + 16, c); }
+  const drawRowLabels = () => ["j","i","h","g","f","e","d","c","b","a"].forEach(r => {
+    const cx = x(COLS) + 25;
+    add("rect", {x: cx - 8, y: Y[r] - 8, width: 16, height: 16, rx: 4,
+      fill: "var(--bb-body)"});
+    lbl(cx, Y[r] + 3.5, r, {"font-weight": 700, fill: "#4d5158"});
+  });
+  const KB_L = x(1) - 12, KB_R = x(13) + 12;
+  add("rect", {x: 6, y: 232, width: KB_L + 8, height: 40, rx: 5,
+    fill: "#3a3d44", stroke: "#25272c"});
+  add("rect", {x: KB_L, y: Y.h - 10, width: KB_R - KB_L, height: Y.c - Y.h + 20,
+    rx: 5, fill: "#22252b", stroke: "#0e1013"});
+  add("text", {x: (KB_L + KB_R) / 2, y: (Y.h + Y.c) / 2 + 4, "font-size": 13,
+    fill: "#8f939b", "text-anchor": "middle", "font-weight": 600,
+    "font-family": "ui-monospace, Menlo, monospace"}, "KB2040");
+  const TOP = ["D-","RAW","G","RST","3V","A3","A2","A1","A0","CLK","MI","MO","D10"];
+  const BOT = ["D+","TX","RX","GND","GND","D2","D3","D4","D5","D6","D7","D8","D9"];
+  const USED = {3:"var(--w-jumper)", 5:"var(--w-jumper)",
+                8:"var(--w-orange)", 9:"var(--w-yellow)",
+                13:"var(--w-purple)"};
+
+  TOP.forEach((n, k) => {
+    const c = k + 1, col = USED[c] || "#6e727a";
+    add("rect", {x: x(c) - 4, y: Y.h - 4, width: 8, height: 8, rx: 1.5,
+      fill: USED[c] || "#b9bdc4"});
+    add("text", {transform: `translate(${x(c) + 3.5}, ${Y.h + 12}) rotate(-90)`,
+      "font-size": 9.5, fill: col, "text-anchor": "end", "font-weight": USED[c] ? 700 : 400,
+      "font-family": "ui-monospace, Menlo, monospace"}, n);
+  });
+  BOT.forEach((n, k) => {
+    const c = k + 1;
+    const col = c >= 6 && c <= 11 ? "var(--w-green)" : c >= 12 ? "var(--w-purple)" : null;
+    add("rect", {x: x(c) - 4, y: Y.c - 4, width: 8, height: 8, rx: 1.5,
+      fill: col || "#b9bdc4"});
+    add("text", {transform: `translate(${x(c) + 3.5}, ${Y.c - 12}) rotate(-90)`,
+      "font-size": 9.5, fill: col || "#6e727a", "text-anchor": "start",
+      "font-weight": col ? 700 : 400,
+      "font-family": "ui-monospace, Menlo, monospace"}, n);
+  });
+  const OL = 980, OR = 1204, OT = 120, OB = 300;
+  add("rect", {x: OL, y: OT, width: OR - OL, height: OB - OT, rx: 7,
+    fill: "#1b3a6b", stroke: "#12294d"});
+  add("rect", {x: OL + 34, y: OT + 46, width: OR - OL - 52, height: OB - OT - 74,
+    rx: 3, fill: "#0a0d14"});
+  add("text", {x: (OL + OR) / 2 + 12, y: OB - 12, "font-size": 11, fill: "#8fa8ce",
+    "text-anchor": "middle", "font-weight": 600}, "OLED 1.3\" SH1106");
+
+  const PINS = [
+    ["VCC", 150, "var(--w-red)"], ["GND", 180, "var(--w-brown)"],
+    ["SCL", 210, "var(--w-orange)"], ["SDA", 240, "var(--w-yellow)"]
+  ];
+  PINS.forEach(([n, yy, col]) => {
+    add("circle", {cx: OL, cy: yy, r: 4.5, fill: col, stroke: "#12294d", "stroke-width": 1.2});
+    add("text", {x: OL + 12, y: yy + 4, "font-size": 10.5, fill: "#cfd8e8",
+      "font-weight": 600, "font-family": "ui-monospace, Menlo, monospace"}, n);
+  });
+  const wire = (d, color) => {
+    svg.appendChild(el("path", {d, fill: "none", stroke: "var(--card-bg)",
+      "stroke-width": 7.5, "stroke-linecap": "round"}));
+    svg.appendChild(el("path", {d, fill: "none", stroke: color,
+      "stroke-width": 3.2, "stroke-linecap": "round"}));
+  };
+  const endcap = (cx, cy, color) => {
+    add("circle", {cx, cy, r: 6, fill: "var(--card-bg)"});
+    add("circle", {cx, cy, r: 4, fill: color});
+  };
+  wire(`M ${x(5)} ${Y.i} C ${x(5) - 13} ${Y.i - 24}, ${x(5) - 13} ${Y.redTop + 24}, ${x(5)} ${Y.redTop}`,
+    "var(--w-jumper)");
+  endcap(x(5), Y.i, "var(--w-jumper)"); endcap(x(5), Y.redTop, "var(--w-jumper)");
+  wire(`M ${x(3)} ${Y.i} C ${x(3) - 30} ${Y.i - 26}, ${x(3) - 30} ${Y.blueTop + 20}, ${x(3)} ${Y.blueTop}`,
+    "var(--w-jumper)");
+  endcap(x(3), Y.i, "var(--w-jumper)"); endcap(x(3), Y.blueTop, "var(--w-jumper)");
+  wire(`M ${x(8)} ${Y.i} C ${x(8)} ${104}, ${x(8) + 40} ${100}, ${360} ${100}
+        L ${OL - 60} ${100} C ${OL - 20} ${100}, ${OL - 16} ${180}, ${OL} ${210}`, "var(--w-orange)");
+  endcap(x(8), Y.i, "var(--w-orange)");
+  wire(`M ${x(9)} ${Y.i} C ${x(9)} ${122}, ${x(9) + 40} ${117}, ${360} ${117}
+        L ${OL - 60} ${117} C ${OL - 12} ${117}, ${OL - 16} ${214}, ${OL} ${240}`, "var(--w-yellow)");
+  endcap(x(9), Y.i, "var(--w-yellow)");
+  const OLED_VCC = 21, OLED_GND = 19;
+  const rail = (d, color) => {
+    svg.appendChild(el("path", {d, fill: "none", stroke: "var(--card-bg)",
+      "stroke-width": 7.5, "stroke-linejoin": "round", "stroke-linecap": "round"}));
+    svg.appendChild(el("path", {d, fill: "none", stroke: color,
+      "stroke-width": 3.2, "stroke-linejoin": "round", "stroke-linecap": "round"}));
+  };
+  rail(`M ${OL} ${150} C ${OL - 30} ${150}, ${OL - 30} ${20}, ${OL - 70} ${20}
+        L ${x(OLED_VCC) + 11} ${20} L ${x(OLED_VCC) + 11} ${Y.redTop - 12}
+        Q ${x(OLED_VCC) + 11} ${Y.redTop}, ${x(OLED_VCC)} ${Y.redTop}`, "var(--w-red)");
+  endcap(x(OLED_VCC), Y.redTop, "var(--w-red)");
+  rail(`M ${OL} ${180} C ${OL - 90} ${180}, ${OL - 90} ${6}, ${OL - 130} ${6}
+        L ${x(OLED_GND) + 11} ${6} L ${x(OLED_GND) + 11} ${Y.blueTop - 12}
+        Q ${x(OLED_GND) + 11} ${Y.blueTop}, ${x(OLED_GND)} ${Y.blueTop}`, "var(--w-brown)");
+  endcap(x(OLED_GND), Y.blueTop, "var(--w-brown)");
+  const legColor = "#8a8f97";
+  const BTN_Y = 580, BTN_X0 = x(3), BTN_DX = 84;
+  const BTNS = [
+    {n: 1, sig: 6,    gnd: 26}, {n: 2, sig: 7, gnd: 27}, {n: 3, sig: 8, gnd: 28},
+    {n: 4, sig: 9,    gnd: 29}, {n: 5, sig: 10, gnd: 30}, {n: 6, sig: 11, gnd: 31}
+  ];
+  BTNS.forEach((b, i) => {
+    const bx = BTN_X0 + i * BTN_DX;
+    add("rect", {x: bx - 25, y: BTN_Y - 18, width: 50, height: 36,
+      rx: 4, fill: "#2c2e33", stroke: "#17181b"});
+    add("circle", {cx: bx, cy: BTN_Y, r: 7, fill: "#111214"});
+    [[-12, -10], [12, -10], [-12, 10], [12, 10]].forEach(([dx, dy]) => {
+      add("rect", {x: bx + dx - 3.5, y: BTN_Y + dy - 3.5, width: 7, height: 7, rx: 1.5, fill: legColor});
+    });
+    add("text", {x: bx, y: BTN_Y + 34, "font-size": 11,
+      fill: "#cfd2d6", "text-anchor": "middle", "font-weight": 600,
+      "font-family": "ui-monospace, Menlo, monospace"}, "Key " + b.n);
+    const sx = bx + 12, sy = BTN_Y - 10, lane = 468 + i * 8, gx = x(b.gnd) + 11;
+    svg.appendChild(el("path", {d: `M ${sx} ${sy} L ${sx} ${lane} L ${gx} ${lane} L ${gx} ${Y.blueTop + 12} Q ${gx} ${Y.blueTop}, ${x(b.gnd)} ${Y.blueTop}`,
+      fill: "none", stroke: "var(--card-bg)", "stroke-width": 7.5, "stroke-linejoin": "round", "stroke-linecap": "round"}));
+    svg.appendChild(el("path", {d: `M ${sx} ${sy} L ${sx} ${lane} L ${gx} ${lane} L ${gx} ${Y.blueTop + 12} Q ${gx} ${Y.blueTop}, ${x(b.gnd)} ${Y.blueTop}`,
+      fill: "none", stroke: "var(--w-blue)", "stroke-width": 3.2, "stroke-linejoin": "round", "stroke-linecap": "round"}));
+    endcap(sx, sy, "var(--w-blue)"); endcap(x(b.gnd), Y.blueTop, "var(--w-blue)");
+    const tx = bx - 12, ty = BTN_Y - 10, sy2 = Y.b;
+    wire(`M ${tx} ${ty} C ${tx} ${ty - 90}, ${x(b.sig) + 16} ${sy2 + 50}, ${x(b.sig)} ${sy2}`,
+      "var(--w-green)");
+    endcap(tx, ty, "var(--w-green)"); endcap(x(b.sig), sy2, "var(--w-green)");
+  });
+  const ENC_Y = 514, ENC = {CLK: 33, DT: 34, SW: 35, "+": 36, GND: 37};
+  const ex = c => x(c) + 11;
+  add("rect", {x: ex(33) - 23, y: ENC_Y + 6, width: ex(37) - ex(33) + 46, height: 92,
+    rx: 5, fill: "#1d1f24", stroke: "#0e1013"});
+  add("rect", {x: ex(35) - 17, y: ENC_Y + 40, width: 34, height: 34, rx: 3, fill: "#a9adb4"});
+  add("circle", {cx: ex(35), cy: ENC_Y + 57, r: 11, fill: "#5d6169"});
+  add("text", {x: ex(35), y: ENC_Y + 92, "font-size": 10, fill: "#8f939b",
+    "text-anchor": "middle", "font-weight": 600,
+    "font-family": "ui-monospace, Menlo, monospace"}, "KY-040");
+  Object.entries(ENC).forEach(([n, c]) => {
+    add("rect", {x: ex(c) - 3, y: ENC_Y - 4, width: 6, height: 14, rx: 1, fill: legColor});
+    add("text", {x: ex(c), y: ENC_Y + 25, "font-size": 9, fill: "#cfd2d6",
+      "text-anchor": "middle", "font-weight": 600,
+      "font-family": "ui-monospace, Menlo, monospace"}, n);
+  });
+  const encSig = (c, lane, col, color) => {
+    rail(`M ${ex(c)} ${ENC_Y} L ${ex(c)} ${lane} L ${ex(col)} ${lane}
+          L ${ex(col)} ${Y.b + 12} Q ${ex(col)} ${Y.b}, ${x(col)} ${Y.b}`, color);
+    endcap(ex(c), ENC_Y, color); endcap(x(col), Y.b, color);
+  };
+  encSig(ENC.CLK, 392, 12, "var(--w-blue)");
+  encSig(ENC.DT, 384, 13, "var(--w-green)");
+  rail(`M ${ex(ENC.SW)} ${ENC_Y} L ${ex(ENC.SW)} ${Y.i - 11} L ${x(13) + 8} ${Y.i - 11}
+        Q ${x(13)} ${Y.i - 11}, ${x(13)} ${Y.i}`, "var(--w-yellow)");
+  endcap(ex(ENC.SW), ENC_Y, "var(--w-yellow)"); endcap(x(13), Y.i, "var(--w-yellow)");
+  [["+", Y.redTop, "var(--w-orange)"], ["GND", Y.blueTop, "var(--w-red)"]].forEach(([n, ry, col]) => {
+    const c = ENC[n];
+    rail(`M ${ex(c)} ${ENC_Y} L ${ex(c)} ${ry + 12} Q ${ex(c)} ${ry}, ${x(c)} ${ry}`, col);
+    endcap(ex(c), ENC_Y, col); endcap(x(c), ry, col);
+  });
+  const flag = (tx, ty, txt, color) => add("text",
+    {x: tx, y: ty, "font-size": 10.5, fill: color, "font-weight": 700,
+     "text-anchor": "middle", "font-family": "ui-monospace, Menlo, monospace"}, txt);
+  flag(x(3), Y.blueTop - 26, "GND → −", "#9ea2aa");
+  flag(x(5) + 26, Y.redTop - 26, "3V → +", "var(--w-red)");
+  flag(x(21), Y.f + 29, "centre gap", "#8d9199");
+  flag(ex(35), ENC_Y + 122, "Encoder: + to 3V, never to RAW", "var(--w-purple)");
+  flag(BTN_X0 + 2.5 * BTN_DX, BTN_Y + 58, "in front of the board · one jumper soldered to each side · two legs per side are joined inside", "var(--w-jumper)");
+  flag(x(28) + 22, Y.blueTop - 26, "Key GND 26–31", "var(--w-blue)");
+
+  drawRowLabels();
+})();
+</script>
+</html>
