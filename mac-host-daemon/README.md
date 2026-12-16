@@ -57,7 +57,7 @@ reset times ("Th 19:00"); the board translates them.
 |---|---|---|
 | 1 | Switch screen (pages → home → waiting question → pages) | board only, sends nothing |
 | 2 | Dictation with [Handy](https://github.com/cjpais/Handy) **while held** (Handy in push-to-talk mode) | starts Handy in the background if needed (`open -g`), then holds Option+Space via CGEvent (JXA) until release |
-| 3 | Spotify: not running → start it with the playlist; running → play/pause | `pgrep -x Spotify`, then `play track …` or `playpause` |
+| 3 | Spotify: not running → start it with the playlist; running → play/pause; always brings Spotify to the front | `pgrep -x Spotify`, then `activate` plus `play track …` or `playpause` |
 | 4 | New Ghostty window running `claude` in `MACROPAD_CLAUDE_DIR` | Ghostty AppleScript (1.3+): `initial working directory`, `initial input` |
 | 5 | Lock screen | Ctrl+Cmd+Q via System Events |
 | 6 | Bring the next open session to the front, one per press, ordered by `first_seen` | Irrlicht API `POST /api/v1/sessions/{id}/focus` |
@@ -208,6 +208,7 @@ Tests, from the repo root: `python3 -m unittest discover -s tests -v`
 | Display has power but waits for the daemon, no `/dev/cu.usbmodem*`, no `MACROPAD` | Charge-only USB cable without data lines. Use another cable. |
 | Display waits for the daemon although the board is found | Irrlicht is not running (API on port 7837): `curl -s http://127.0.0.1:7837/api/v1/sessions` |
 | Only one `usbmodem` port | `boot.py` missing or not active yet: copy it and hard-reset the board (unplug/replug). |
+| "No Adafruit data port found" with two macropads plugged in | The daemon will not guess between them. Pass the data port with `--port /dev/cu.usbmodem…3`. |
 | Keys 2 and 5 do nothing | Accessibility for "Irrlicht Macropad" is off. |
 | Key 3, 4, 5 or 7 does nothing | Automation for Spotify/Ghostty/System Events was denied: System Settings → Privacy & Security → Automation. |
 | Key 2 or 5: log says "osascript is not allowed to send keystrokes" | Accessibility for *Irrlicht Macropad* is off. After a rebuild or reinstall with a new app id an old entry with the same name may still be listed; remove it and enable the current one. |

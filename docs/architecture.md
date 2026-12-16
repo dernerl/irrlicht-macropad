@@ -22,17 +22,21 @@ flowchart TB
 
     subgraph Board["Adafruit KB2040 · CircuitPython"]
         Boot["boot.py<br/>enables 2nd USB CDC port"]
-        Code["code.py<br/>screens, keys, encoder"]
+        Code["code.py + app.py<br/>main loop, what happens when"]
+        Screens["screens.py<br/>draws every screen"]
+        Hardware["hardware.py<br/>pins, display, serial"]
         Proto["display_protocol.py<br/>parser + validation<br/>(hardware-free, unit-tested)"]
         OLED["SH1106 OLED 128×64<br/>I2C on A0/A1"]
         Inputs["6 keys D2–D7<br/>encoder D8/D9, switch D10"]
         Boot --> Code
         Proto --> Code
-        Code --> OLED
-        Inputs --> Code
+        Code --> Screens
+        Screens --> OLED
+        Inputs --> Hardware
+        Hardware --> Code
     end
 
-    Daemon <-->|"USB CDC data port<br/>JSON lines"| Code
+    Daemon <-->|"USB CDC data port<br/>JSON lines"| Hardware
 ```
 
 Three pieces, each small enough to read in one sitting:

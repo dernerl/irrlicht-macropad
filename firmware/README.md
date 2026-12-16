@@ -8,7 +8,10 @@ only reports key presses.
 | File | Purpose |
 |---|---|
 | `boot.py` | Enables the second USB serial port (`usb_cdc` data channel) for the daemon protocol |
-| `code.py` | Main firmware: boot screen, pages, question screen, buttons, encoder |
+| `code.py` | Entry point: connects the three modules below and runs the main loop |
+| `app.py` | Hardware-free: what happens on input, data and time (pages, questions, timer, idle wisp) |
+| `screens.py` | Draws every screen |
+| `hardware.py` | Pins, display, keys, encoder, serial data port |
 | `display_protocol.py` | Hardware-free JSON-lines parser, payload validation and all on-device texts (English/German); also imported by `../tests/` |
 | `boot_screen.py` | Hardware-free wisp sprite (the project's own pixel wisp), its frames and moods, boot/home layout |
 | `icons.py` | Hardware-free 8×8 session state icons and the page dots |
@@ -130,7 +133,7 @@ the real blocker while building the prototype.
    firmware/sync-to-board.sh            # finds /Volumes/MACROPAD or /Volumes/CIRCUITPY
    ```
 
-   It copies `boot.py`, `code.py`, `display_protocol.py`, `boot_screen.py` and
+   It copies `boot.py`, `code.py`, all modules from the table above and
    the `Mac-Installer/` folder (daemon, pyserial, `Irrlicht Macropad.app`,
    `Install.command`), and only files that changed, because every write
    triggers an auto-reload. It needs pyserial in `mac-host-daemon/.venv`.
@@ -170,8 +173,8 @@ These are real failures from building the prototype.
 | Board shows up as `PicoArduino` instead of `CIRCUITPY` | Factory firmware | Normal: `BOOT` + `RST`, then flash CircuitPython |
 | `ERROR: no I2C device found` | Wiring, not software | SCL on `A1`, SDA on `A0`; VCC and GND contact; bridge split power rails |
 | Address found, display stays black | Power or contrast | Check VCC/GND wiring first |
-| Garbage stripe at the edge, image shifted by 2 columns | The SH1106 has 132 columns internally, 128 visible | `colstart=2`, already set in `code.py` and `test-display.py` |
-| First text row cut off at the top | `label.Label` with plain `x`/`y` | Use `anchor_point=(0, 0)` (`top_label()` in `code.py`) |
+| Garbage stripe at the edge, image shifted by 2 columns | The SH1106 has 132 columns internally, 128 visible | `colstart=2`, already set in `hardware.py` and `test-display.py` |
+| First text row cut off at the top | `label.Label` with plain `x`/`y` | Use `anchor_point=(0, 0)` (`top_label()` in `screens.py`) |
 | `ImportError: no module named 'adafruit_displayio_sh1106'` | Library missing or bundle version mismatch | Get the bundle matching your CircuitPython version |
 | `ValueError: SCL/SDA pin invalid` | Wrong pin pair | `A0`/`A1` are I2C1; argument order is `busio.I2C(scl, sda)` |
 | Daemon log says "No Adafruit data port found" while the display shows `waiting for daemon` | `boot.py` missing or no hard reset since copying it | Copy `boot.py`, unplug and replug |
@@ -196,7 +199,7 @@ the display stays black.
 ## Known gaps
 
 - No debouncing yet; fine for the prototype, `adafruit_debouncer` is an option.
-- `code.py` uses the fixed I2C address `0x3C` (confirmed by scan on our
+- `hardware.py` uses the fixed I2C address `0x3C` (confirmed by scan on our
   hardware); `test-display.py` scans, so adjust the constant if yours differs.
 - The new boot screen and the English texts have only been checked in the
   desktop simulation and unit tests, not yet on a real OLED.

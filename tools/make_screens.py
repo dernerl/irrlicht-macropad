@@ -49,7 +49,7 @@ def read_font(path):
     return glyphs
 
 
-# --- Fake hardware: only what code.py touches ---
+# --- Fake hardware: only what the firmware touches ---
 class Bitmap:
     def __init__(self, width, height, _colors):
         self.width, self.height, self.on = width, height, {}
@@ -186,7 +186,7 @@ def run_firmware(font):
 
     def shot(name):
         canvas = {}
-        draw(sim["display"].root_group, canvas, font)
+        draw(sim["hardware"].display.root_group, canvas, font)
         shots[name] = {(x, y) for (x, y), lit in canvas.items() if lit and 0 <= x < WIDTH and 0 <= y < HEIGHT}
 
     def press(pin):

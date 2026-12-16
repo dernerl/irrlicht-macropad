@@ -36,8 +36,9 @@
   nothing runs, flickering while Claude works, hopping when someone waits.
 - **Six pages on one knob.** Usage, sessions, detail, forecast, audio and a focus
   timer. See [Pages](#pages).
-- **Plug in and go.** The board carries its own Mac installer. Plug it in, double-click
-  `Install.command` on the `MACROPAD` drive, done.
+- **Installer on board.** Once the board is built and flashed, it carries its
+  own Mac installer: plug it in and double-click `Install.command` on the
+  `MACROPAD` drive.
 
 <p align="center">
   <img src="images/macropad-front.jpg" width="49%" alt="The prototype: OLED with the wisp, knob and six keys with hand-drawn labels">
@@ -79,7 +80,7 @@ sessions.
 |---|---|
 | 1 | Goes round: pages → home screen → waiting question (if any) → pages; leaves an entered page. After 5 min idle the home screen returns; any input wakes it |
 | 2 | Dictation while held (sends Option+Space down/up to a push-to-talk app such as [Handy](https://github.com/cjpais/Handy)) |
-| 3 | Spotify: if it is not running, start it with a playlist; after that play/pause |
+| 3 | Spotify: if it is not running, start it with a playlist; after that play/pause. Brings Spotify to the front |
 | 4 | Open a new Ghostty window and start `claude` in your project folder |
 | 5 | Lock the screen |
 | 6 | Bring the next open session to the front, one per press, oldest first (Irrlicht API) |

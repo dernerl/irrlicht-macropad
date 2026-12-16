@@ -3,6 +3,7 @@
 import importlib.util
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -103,6 +104,10 @@ class HandleEventTests(unittest.TestCase):
 
     def test_spotify_running_plays_and_pauses(self):
         self.assertIn("playpause", self.press_spotify(running=True))
+
+    def test_spotify_comes_to_the_front(self):
+        for running in (True, False):
+            self.assertIn("activate", self.press_spotify(running=running))
 
     def test_claude_opens_in_fixed_dir(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -241,6 +246,44 @@ class SettingsTests(unittest.TestCase):
         now = daemon.datetime(2026, 10, 19, 12, 0)  # a Monday
         later = daemon.datetime(2026, 10, 22, 19, 0).timestamp()
         self.assertEqual(module.format_reset(later, now), "Th 19:00")
+
+
+class FindDataPortTests(unittest.TestCase):
+    """Port values as pyserial 3.5 reports them for a KB2040 on macOS."""
+
+    @staticmethod
+    def port(device, serial, vid=daemon.ADAFRUIT_VID):
+        return SimpleNamespace(device=device, vid=vid, serial_number=serial,
+                               location="1-1.2.2", interface=None)
+
+    def test_one_board_takes_its_data_port(self):
+        ports = [self.port("/dev/cu.usbmodem112203", "DF65"),
+                 self.port("/dev/cu.usbmodem112201", "DF65")]
+        self.assertEqual(daemon.find_data_port(ports=ports), "/dev/cu.usbmodem112203")
+
+    def test_second_adafruit_device_with_one_port_is_ignored(self):
+        # Regression: the old heuristic took the last Adafruit port overall,
+        # here the console-only board that sorts after the macropad.
+        ports = [self.port("/dev/cu.usbmodem112201", "DF65"),
+                 self.port("/dev/cu.usbmodem112203", "DF65"),
+                 self.port("/dev/cu.usbmodem14101", "OTHER")]
+        self.assertEqual(daemon.find_data_port(ports=ports), "/dev/cu.usbmodem112203")
+
+    def test_two_macropads_need_port_option(self):
+        ports = [self.port("/dev/cu.usbmodem112201", "A"), self.port("/dev/cu.usbmodem112203", "A"),
+                 self.port("/dev/cu.usbmodem14101", "B"), self.port("/dev/cu.usbmodem14103", "B")]
+        self.assertIsNone(daemon.find_data_port(ports=ports))
+        self.assertEqual(daemon.find_data_port("/dev/x", ports=ports), "/dev/x")
+
+    def test_numeric_order_on_linux(self):
+        ports = [self.port("/dev/ttyACM10", "A"), self.port("/dev/ttyACM9", "A")]
+        self.assertEqual(daemon.find_data_port(ports=ports), "/dev/ttyACM10")
+
+    def test_other_vendors_and_lone_console_give_none(self):
+        ports = [self.port("/dev/cu.usbmodem1", "X", vid=0x1234),
+                 self.port("/dev/cu.usbmodem2", "X", vid=0x1234),
+                 self.port("/dev/cu.usbmodem112201", "DF65")]
+        self.assertIsNone(daemon.find_data_port(ports=ports))
 
 
 if __name__ == "__main__":

@@ -454,11 +454,13 @@ def stop_dictation(event):
 
 def spotify(event):
     """Key 3: if Spotify is not running, start it with the playlist; after
-    that the key plays/pauses whatever is playing."""
+    that the key plays/pauses whatever is playing. Either way Spotify comes to
+    the front, so a press is never invisible."""
     if subprocess.run(["pgrep", "-xq", "Spotify"], check=False).returncode == 0:
-        osascript('tell application "Spotify" to playpause')
+        command = "playpause"
     else:
-        osascript('tell application "Spotify" to play track "{}"'.format(SPOTIFY_PLAYLIST))
+        command = 'play track "{}"'.format(SPOTIFY_PLAYLIST)
+    osascript('tell application "Spotify"\nactivate\n{}\nend tell'.format(command))
 
 
 # Ghostty AppleScript (1.3+): a normal shell in the target folder with "claude"
@@ -655,13 +657,32 @@ def handle_event(event):
         print("Key {} failed: {}".format(event["button"], exc), flush=True)
 
 
-def find_data_port(override=None):
+def _port_order(device):
+    # usbmodem112201 < usbmodem112203, ttyACM9 < ttyACM10
+    return (len(device), device)
+
+
+def find_data_port(override=None, ports=None):
+    """Data port of the one board that has console + data, else None.
+
+    Ports are grouped by USB serial number, one group per board. On macOS
+    pyserial reports no interface and the same location for both ports, so
+    inside a board the console (interface 0) sorts before data (interface 2).
+    Boards with a single port (no boot.py, other devices) are skipped; with
+    several macropads the choice is left to --port.
+    """
     if override:
         return override
-    from serial.tools import list_ports
-    candidates = sorted(p.device for p in list_ports.comports() if p.vid == ADAFRUIT_VID)
-    # Heuristic: the data interface comes after the console. --port overrides it.
-    return candidates[-1] if len(candidates) >= 2 else None
+    if ports is None:
+        from serial.tools import list_ports
+        ports = list_ports.comports()
+    boards = {}
+    for p in ports:
+        if p.vid == ADAFRUIT_VID:
+            boards.setdefault(p.serial_number or p.location or p.device, []).append(p.device)
+    with_data = [sorted(devices, key=_port_order) for devices in boards.values()
+                 if len(devices) >= 2]
+    return with_data[0][1] if len(with_data) == 1 else None
 
 
 def main():
@@ -698,6 +719,7 @@ def main():
     next_send = 0
     events_buffer = b""
     last_error = None
+    last_irrlicht_error = None
     try:
         while True:
             try:
@@ -712,9 +734,20 @@ def main():
                     last_error = None
                 # Read keys at a short interval, send snapshots only every args.interval.
                 if time.monotonic() >= next_send:
-                    line = encode_line(build_payload(load_instances(), current_page, current_index,
-                                                     current_question))
-                    ser.write(line.encode("utf-8"))
+                    # Irrlicht being down must not close the port: the keys still work.
+                    # Nothing is sent then, so the board falls back to "disconnected".
+                    try:
+                        line = encode_line(build_payload(load_instances(), current_page, current_index,
+                                                         current_question))
+                        last_irrlicht_error = None
+                    except (OSError, ValueError) as exc:
+                        line = None
+                        if str(exc) != last_irrlicht_error:
+                            print("Cannot read Irrlicht: {}. Retrying every {}s".format(exc, args.interval),
+                                  flush=True)
+                            last_irrlicht_error = str(exc)
+                    if line is not None:
+                        ser.write(line.encode("utf-8"))
                     next_send = time.monotonic() + args.interval
                 events, events_buffer = parse_events(events_buffer + ser.read(256))
                 if handle_events(events):
@@ -724,7 +757,7 @@ def main():
                 # after 12 s. Log the same error only once: under launchd the daemon
                 # also runs without a board, otherwise the log grows every few seconds.
                 if str(exc) != last_error:
-                    print("Data/serial error: {}. Retrying every {}s".format(exc, args.interval), flush=True)
+                    print("Serial error: {}. Retrying every {}s".format(exc, args.interval), flush=True)
                     last_error = str(exc)
                 if ser is not None:
                     ser.close()

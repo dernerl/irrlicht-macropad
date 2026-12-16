@@ -38,7 +38,9 @@ copy() {
 serial_src=("$REPO"/mac-host-daemon/.venv/lib/python3*/site-packages/serial(N/))
 (( ${#serial_src} )) || { print -r -- "pyserial missing: create the venv first (mac-host-daemon/README.md)" >&2; exit 1 }
 
-FIRMWARE=(boot.py code.py display_protocol.py boot_screen.py icons.py chart.py focus_timer.py)
+# code.py last: it must not start before the modules it imports are there.
+FIRMWARE=(boot.py display_protocol.py boot_screen.py icons.py chart.py focus_timer.py
+          hardware.py screens.py app.py code.py)
 INSTALLER=(Install.command irrlicht_daemon.py README.txt)  # names on the board
 INSTALLER_DIRS=(serial "Irrlicht Macropad.app")
 

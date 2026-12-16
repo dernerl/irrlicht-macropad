@@ -24,7 +24,7 @@ question in minutes.
 | Symptom | Check |
 |---|---|
 | Black, I2C finds nothing | SCL and SDA swapped? `VCC`/`GND` by the label on the module? |
-| Black, found at `0x3D` | change `I2C_ADDRESS` in `firmware/code.py` |
+| Black, found at `0x3D` | change `I2C_ADDRESS` in `firmware/hardware.py` |
 | Garbage strip at the edge | `colstart=2` missing |
 | Text cut off at the top, lines overlap | label placed with plain `x=`/`y=`; use the anchor above |
 | Drawing vanishes at once | script ended; keep a `while True` loop at the end |

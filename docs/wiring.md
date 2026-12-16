@@ -1,7 +1,7 @@
 # Wiring
 
 Breadboard wiring of the prototype: Adafruit KB2040, a 1.3" 128×64 SH1106 OLED,
-six push buttons and a KY-040 rotary encoder. `firmware/code.py` expects exactly
+six push buttons and a KY-040 rotary encoder. `firmware/hardware.py` expects exactly
 this pin map. Parts: [bom.md](bom.md).
 
 Pin names are the CircuitPython `board` names, which are also printed on the

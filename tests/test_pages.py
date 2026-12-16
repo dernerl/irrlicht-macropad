@@ -54,7 +54,7 @@ class SharedConstantsTests(unittest.TestCase):
 
     def test_right_edge_is_free_on_every_page(self):
         # The widest texts end before the dot column at x 125.
-        code = (ROOT / "firmware/code.py").read_text()
+        code = (ROOT / "firmware/screens.py").read_text(encoding="utf-8")
         self.assertIn("PCT_X = 98", code)
         self.assertLessEqual(98 + len("100%") * 6, icons.DOTS_X - 2)  # usage percentage
         self.assertLessEqual(1 + 20 * 6, icons.DOTS_X - 2)  # 20-character rows from x 1
